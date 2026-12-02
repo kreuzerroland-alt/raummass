@@ -2,6 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
+<meta name="raummass-version" content="2026-12-02.1943" data-notes="Updates mit einem Tipp: Hinweis „Neue Version verfügbar“">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Raummaß – Grundriss &amp; Maschinenplan</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -146,6 +147,7 @@ details[open] summary{margin-bottom:12px}
 .lmBar em{position:absolute;top:18px;transform:translateX(-50%);font:600 11px Barlow,sans-serif;font-style:normal;color:var(--mut)}
 .lmVerd{border-radius:10px;padding:8px 12px;margin:0;font-weight:600}.lmVerd.ok{background:#e3f6ea}.lmVerd.warn{background:#fff4cc}.lmVerd.err{background:#fde2e4}
 .lmTab{width:100%;border-collapse:collapse;font-size:14px}.lmTab td,.lmTab th{padding:6px 4px;border-bottom:1px solid rgba(0,0,0,.08);text-align:left}.lmTab td.n{text-align:right;font-variant-numeric:tabular-nums}
+.updBar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:30;display:flex;gap:10px;align-items:center;background:#0f1b2d;color:#fff;border-radius:14px;padding:10px 10px 10px 14px;box-shadow:0 8px 28px rgba(0,0,0,.35);width:min(560px,calc(100vw - 20px))}.updBar>span{flex:1;display:grid;font-size:14px;line-height:1.3}.updBar #updNotes{opacity:.8}.updBar .ghost{color:#fff}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;place-items:center;padding:12px;z-index:20}
 .modal.open{display:grid}
 .modal form{background:var(--bg);border-radius:16px;padding:20px;width:min(560px,100%);max-height:calc(100dvh - 24px);overflow:auto;display:grid;gap:12px}
@@ -571,7 +573,8 @@ label.chkl{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--in
     <ol id="apSteps" style="margin:0;padding-left:1.3em;display:grid;gap:10px;font-size:16px"></ol>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><code id="apLink" style="background:var(--card);padding:8px 10px;border-radius:8px;font-size:14px;overflow-wrap:anywhere;flex:1 1 220px">https://claude.ai/artifact/F3fEEGBepa8HLi6QpTuWiu</code><button type="button" class="b sm pri" id="apCopy">Link kopieren</button></div>
     <p class="note" style="margin:0">Du bist dabei in deinem Claude-Konto angemeldet – deine Pläne werden über das Konto zwischen iPhone und PC abgeglichen.</p>
-    <div class="acts" style="margin:0"><button type="button" class="b" id="apClose">Schließen</button></div>
+    <p class="mut" id="apVer" style="margin:0;font-size:14px"></p>
+    <div class="acts" style="margin:0"><button type="button" class="b" id="updChk">Nach Update suchen</button><button type="button" class="b" id="apClose">Schließen</button></div>
   </form>
 </div>
 <div class="cam" id="camDlg" hidden role="dialog" aria-modal="true" aria-labelledby="camTitle">
@@ -659,6 +662,7 @@ label.chkl{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--in
     <div class="acts" style="margin:0"><button type="button" class="b" id="prClose">Schließen</button></div>
   </form>
 </div>
+<div class="updBar" id="updBar" hidden role="status"><span><b>Neue Version verfügbar</b><span id="updNotes"></span></span><button type="button" class="b sm pri" id="updGo">Jetzt aktualisieren</button><button type="button" class="b sm ghost" id="updLater" aria-label="Später">✕</button></div>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -2893,6 +2897,32 @@ function lmList() {
 }
 $('#lmCsv').onclick = () => { const rows = [['Ort', 'Datum', 'LAeq dB(A)', 'LAFmax dB(A)', 'Spitze ca. dB', 'Dauer s', 'Einwirkdauer h/Tag', 'LA,EX,8h dB', 'Maschine', 'Abstand m', 'kalibriert']].concat((S.lm || []).map(x => { const m = S.machines.find(q => q.id === x.mach); return [x.name, x.t ? new Date(x.t).toLocaleString('de-AT') : '', nf(x.laeq, 1), nf(x.lmax, 1), nf(x.pk, 1), x.dur, nf(x.h, 2), nf(x.lex, 1), m ? m.no + ' ' + m.name : '', nf(x.dist, 1), x.cal ? 'ja' : 'nein']; }));
   saveFile(fileBase() + '_Laermmessungen.csv', new Blob(['\uFEFF' + rows.map(r => r.map(c => /[;"\n]/.test(String(c)) ? '"' + String(c).replace(/"/g, '""') + '"' : String(c)).join(';')).join('\r\n')], {type: 'text/csv;charset=utf-8'})); };
+
+
+/* ---------- Updates: neue Version erkennen und mit einem Tipp laden (Live-Version) ---------- */
+const UPD = {v: (document.querySelector('meta[name="raummass-version"]') || {}).content || 'DEV', t: 0, off: 0};
+const updLive = () => STANDALONE && location.protocol === 'https:' && UPD.v !== 'DEV';
+async function updCheck(manual) {
+  if (!updLive()) { if (manual) toast(STANDALONE ? 'Diese Kopie aktualisiert sich nicht – Live-Version verwenden' : 'In Claude ist immer die neueste Version geladen'); return; }
+  if (!manual && Date.now() - UPD.t < 60000) return; UPD.t = Date.now();
+  try {
+    const r = await fetch(location.pathname + '?u=' + Date.now(), {cache: 'no-store'}); if (!r.ok) throw 0; const t = await r.text();
+    const m = t.match(/name="raummass-version" content="([^"]+)" data-notes="([^"]*)"/); if (!m) throw 0;
+    if (m[1] !== UPD.v) { if (!manual && UPD.off === m[1]) return; $('#updNotes').textContent = m[2] ? 'Neu: ' + m[2].replace(/&quot;/g, '"').replace(/&amp;/g, '&') : ''; $('#updBar').hidden = false; UPD.next = m[1]; if (manual) $('#appDlg').classList.remove('open'); }
+    else if (manual) toast('Raummaß ist auf dem neuesten Stand');
+  } catch (e) { if (manual) toast('Keine Verbindung – später nochmal versuchen'); }
+}
+async function updApply() {
+  $('#updGo').disabled = true; $('#updGo').textContent = 'Lädt …'; try { lsSave(); } catch (e) {}
+  try { if (navigator.serviceWorker) { const rg = await navigator.serviceWorker.getRegistration(); if (rg) await rg.update(); } } catch (e) {}
+  try { if (window.caches) for (const k of await caches.keys()) await caches.delete(k); } catch (e) {}
+  location.reload();
+}
+$('#updGo').onclick = updApply;
+$('#updLater').onclick = () => { UPD.off = UPD.next; $('#updBar').hidden = true; };
+$('#updChk').onclick = () => updCheck(true);
+{ const vt = UPD.v === 'DEV' ? 'Entwicklungsversion' : 'Version ' + UPD.v; const el = $('#apVer'); if (el) el.textContent = vt + (updLive() ? ' – neue Versionen werden beim Öffnen automatisch angeboten.' : STANDALONE ? '' : ' – in Claude immer aktuell.'); }
+if (updLive()) { setTimeout(() => updCheck(false), 2500); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') updCheck(false); }); setInterval(() => updCheck(false), 15 * 60000); }
 
 /* ---------- Dokumentenscanner ---------- */
 const SCN = {pages: [], cur: null, filt: 'sw', back: null};
