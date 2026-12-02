@@ -79,7 +79,7 @@ main{max-width:1240px;margin:0 auto;padding:14px max(4vw,14px) 48px}
 .camBar #camFlip{justify-self:end}.camSide{background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.3)}
 .shutter{position:relative;width:78px;height:78px;border-radius:50%;border:5px solid #fff;background:#e63946;cursor:pointer;box-shadow:0 0 0 3px rgba(0,0,0,.35);padding:0}.shutter:active{transform:scale(.93)}.shutter:disabled{opacity:.45}
 .shutter svg{position:absolute;inset:-9px;width:calc(100% + 18px);height:calc(100% + 18px);transform:rotate(-90deg);pointer-events:none}.shutter circle{fill:none;stroke:#2ecc71;stroke-width:5;stroke-dasharray:226;stroke-dashoffset:226;transition:stroke-dashoffset .2s linear}
-.camL,.camR{display:flex;align-items:center;gap:8px}.camL{justify-self:start}.camR{justify-self:end}.camIcon{width:44px;padding:0;justify-content:center}.camIcon[aria-pressed=true]{background:#ffd23f;color:#111}
+.camL,.camR{display:flex;align-items:center;gap:8px}.camL{justify-self:start}.camR{justify-self:end}.camIcon{width:44px;padding:0;justify-content:center}.camIcon[aria-pressed=true]{background:#ffd23f;color:#111}.camIcon.pulse{box-shadow:0 0 0 3px #ffd23f}
 #camThumb{width:46px;height:46px;border-radius:8px;object-fit:cover;border:2px solid #fff}
 .camModes{position:absolute;left:0;right:0;bottom:calc(112px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:4px;padding:0 10px}
 .camModes button{background:rgba(0,0,0,.45);color:#fff;border:0;border-radius:99px;padding:8px 11px;font:700 14px Barlow,sans-serif;cursor:pointer;min-height:38px}.camModes button[aria-selected=true]{background:#ffd23f;color:#111}
@@ -89,6 +89,9 @@ main{max-width:1240px;margin:0 auto;padding:14px max(4vw,14px) 48px}
 .camPickG{display:grid;grid-template-columns:1fr 1fr;gap:10px}.camPickG .b[data-pick=draw]{grid-column:1/-1}.camPickG .b.sug{border-color:var(--red);box-shadow:0 0 0 2px var(--red) inset}.camPickG .b{display:grid;justify-items:start;text-align:left;white-space:normal;min-height:76px;padding:10px 14px;gap:2px}.camPickG .b b{font-size:17px}.camPickG .b span{font-size:13px;color:var(--mut);font-weight:500}
 .camMiniW{position:absolute;right:12px;top:calc(60px + env(safe-area-inset-top));width:min(42vw,300px);aspect-ratio:4/3;border-radius:12px;overflow:hidden;background:#1f5aa6;box-shadow:0 6px 24px rgba(0,0,0,.5);border:2px solid rgba(255,255,255,.6)}
 .camMiniW canvas{width:100%;height:100%;display:block}.camMiniW,.camMsg,.camLevel,.camTop b,.camCnt{pointer-events:none}
+@media (max-width:480px){.camBar{gap:6px;padding-left:10px;padding-right:10px}.camL,.camR{gap:6px}.camIcon{width:38px;min-height:38px}.camSide{font-size:14px;padding-left:9px;padding-right:9px}.shutter{width:70px;height:70px}#camThumb{width:40px;height:40px}
+  .camMiniW{width:34vw;right:8px}.camModes{gap:2px;padding:0 4px}.camModes button{padding:8px 9px;font-size:13.5px}.camMsg{font-size:14px}}
+.camDark{position:absolute;left:50%;top:calc(64px + env(safe-area-inset-top));transform:translateX(-50%);background:#ffd23f;color:#111;border-radius:99px;padding:6px 14px;font:700 14px Barlow,sans-serif;pointer-events:none;white-space:nowrap}
 .camLen{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(214px + env(safe-area-inset-bottom));display:flex;gap:8px;width:min(92vw,420px)}.camLen input{flex:1}
 .cam .flash{position:absolute;inset:0;background:#fff;opacity:.0;pointer-events:none;transition:opacity .25s}
 input,select{font:16px Barlow,sans-serif;min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
@@ -563,14 +566,14 @@ label.chkl{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--in
   <canvas id="camO" aria-hidden="true"></canvas>
   <div class="camTop"><b id="camTitle">Kamera</b><span class="camCnt" id="camCnt" hidden></span><button type="button" class="b sm" id="camX">Fertig</button></div>
   <div class="camMiniW" id="camMiniW" hidden><canvas id="camMini" aria-label="Grundriss entsteht beim Scannen"></canvas></div>
-  <div class="camLevel" id="camLevel" hidden><i></i><span></span></div>
+  <div class="camDark" id="camDark" hidden>Zu dunkel – Licht 🔦 einschalten</div><div class="camLevel" id="camLevel" hidden><i></i><span></span></div>
   <p class="camMsg" id="camMsg" role="status"></p>
   <div class="camLen" id="camLenRow" hidden><input id="camLen" type="number" step="0.01" inputmode="decimal" placeholder="Länge der Wand in m"><button type="button" class="b pri" id="camLenOk">Wand hinzufügen</button></div>
   <div class="camModes" role="tablist" aria-label="Aufnahmeart"><button type="button" data-cm="draw" role="tab">Zeichnen</button><button type="button" data-cm="room" role="tab">Raum</button><button type="button" data-cm="meas" role="tab">Messen</button><button type="button" data-cm="scan" role="tab">Dokument</button><button type="button" data-cm="mach" role="tab">Maschine</button></div>
   <div class="camBar">
-    <div class="camL"><img id="camThumb" alt="Letzte Aufnahme" hidden><button type="button" class="b sm camSide" id="camAuto">Auto</button><button type="button" class="b sm camSide camIcon" id="camUndo" title="Letzten Punkt löschen" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button></div>
+    <div class="camL"><img id="camThumb" alt="Letzte Aufnahme" hidden><button type="button" class="b sm camSide" id="camAuto">Auto</button><button type="button" class="b sm camSide camIcon" id="camUndo" title="Letzten Punkt löschen" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button><button type="button" class="b sm camSide" id="camDone" hidden disabled title="Raum fertig – in den Plan übernehmen">Raum ✓</button></div>
     <button type="button" class="shutter" id="camShot" aria-label="Aufnehmen"><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="36" id="camRing"/></svg></button>
-    <div class="camR"><button type="button" class="b sm camSide" id="camDone" hidden disabled>Raum fertig</button><button type="button" class="b sm camSide camIcon" id="camZoom" hidden title="Zoom">1×</button><button type="button" class="b sm camSide camIcon" id="camTorch" hidden title="Licht" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2h8l-2 6h-4zM10 8v13h4V8"/><path d="M12 12v2"/></svg></button><button type="button" class="b sm camSide camIcon" id="camFlip" title="Kamera wechseln"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M9 13a3 3 0 0 1 5-2.2M15 13a3 3 0 0 1-5 2.2M14 9v2h-2M10 17v-2h2"/></svg></button></div>
+    <div class="camR"><button type="button" class="b sm camSide camIcon" id="camZoom" hidden title="Zoom">1×</button><button type="button" class="b sm camSide camIcon" id="camTorch" hidden title="Licht" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2h8l-2 6h-4zM10 8v13h4V8"/><path d="M12 12v2"/></svg></button><button type="button" class="b sm camSide camIcon" id="camFlip" title="Kamera wechseln"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M9 13a3 3 0 0 1 5-2.2M15 13a3 3 0 0 1-5 2.2M14 9v2h-2M10 17v-2h2"/></svg></button></div>
   </div>
 </div>
 <div class="modal" id="camPick">
@@ -2541,11 +2544,14 @@ function hull2(P) { P = P.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]); co
   for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
   return lo.slice(0, -1).concat(up.slice(0, -1)); }
 function quadOfHull(H) {
-  if (H.length < 4) return null; let a = 0, b = 0, best = -1;
-  for (let i = 0; i < H.length; i++) for (let j = i + 1; j < H.length; j++) { const d = (H[i][0] - H[j][0]) ** 2 + (H[i][1] - H[j][1]) ** 2; if (d > best) { best = d; a = i; b = j; } }
-  const A = H[a], B = H[b], sd = p => ((B[0] - A[0]) * (p[1] - A[1]) - (B[1] - A[1]) * (p[0] - A[0]));
-  let c = null, d = null, cm2 = 0, dm = 0; for (const p of H) { const v = sd(p); if (v > cm2) { cm2 = v; c = p; } if (v < dm) { dm = v; d = p; } }
-  if (!c || !d) return null; return [A, c, B, d];
+  // größtes einbeschriebenes Viereck der konvexen Hülle (auch bei starker Perspektive, wo die längste Strecke eine Seite statt einer Diagonale ist)
+  if (H.length < 4) return null; if (H.length > 48) { const st = H.length / 48, R2 = []; for (let i = 0; i < 48; i++) R2.push(H[Math.floor(i * st)]); H = R2; }
+  const n = H.length, cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); let best = 0, Q = null;
+  for (let i = 0; i < n; i++) for (let j = i + 2; j < n; j++) { if (i === 0 && j === n - 1) continue; let a1 = 0, c = -1, a2 = 0, d = -1;
+    for (let k = i + 1; k < j; k++) { const v = Math.abs(cr(H[i], H[j], H[k])); if (v > a1) { a1 = v; c = k; } }
+    for (let k = j + 1; k < n + i; k++) { const v = Math.abs(cr(H[i], H[j], H[k % n])); if (v > a2) { a2 = v; d = k % n; } }
+    if (c >= 0 && d >= 0 && a1 + a2 > best) { best = a1 + a2; Q = [H[i], H[c], H[j], H[d]]; } }
+  return Q;
 }
 function findSheet(src, iw, ih) {
   const k = 420 / Math.max(iw, ih), w = Math.max(8, Math.round(iw * k)), h = Math.max(8, Math.round(ih * k)), N = w * h, g = grayOf(src, 0, 0, iw, ih, w, h);
@@ -2553,7 +2559,7 @@ function findSheet(src, iw, ih) {
   let sum = 0; for (let i = 0; i < 256; i++) sum += i * hist[i]; let sB = 0, wB = 0, bv = 0, otsu = 128;
   for (let i = 0; i < 256; i++) { wB += hist[i]; if (!wB) continue; const wF = N - wB; if (!wF) break; sB += i * hist[i]; const v = wB * wF * (sB / wB - (sum - sB) / wF) ** 2; if (v > bv) { bv = v; otsu = i; } }
   const pct = q => { let c = 0; for (let i = 0; i < 256; i++) { c += hist[i]; if (c >= N * q) return i; } return 255; };
-  const ths = [...new Set([otsu, pct(0.8), pct(0.9), pct(0.95), pct(0.985)])].filter(t => t < 252);
+  const p90 = pct(0.9), lo = pct(0.5), hi = pct(0.997), ths = [...new Set([otsu, pct(0.8), pct(0.9), pct(0.95), pct(0.985), ...Array.from({length: 9}, (_, i) => Math.round(lo + (hi - lo) * (i + 1) / 10))])].filter(t => t < 252 && t > 4);
   const lab = new Int32Array(N); let best = null;
   for (const t of ths) {
     lab.fill(0); let id = 0;
@@ -2567,10 +2573,17 @@ function findSheet(src, iw, ih) {
       const qa = Math.abs(area(q)), fill = a / Math.max(qa, 1), sides = q.map((p2, i) => Math.hypot(q[(i + 1) % 4][0] - p2[0], q[(i + 1) % 4][1] - p2[1]));
       if (fill < 0.8 || fill > 1.4 || Math.min(...sides) < 5 || Math.min(...sides) / Math.max(...sides) < 0.15) continue;
       // Kontrast: Blatt deutlich heller als die Umgebung (Ring um das Objekt)
-      let ring = 0, rn = 0; const cx = q.reduce((s2, p2) => s2 + p2[0], 0) / 4, cy = q.reduce((s2, p2) => s2 + p2[1], 0) / 4;
-      for (const p2 of q) { const x = Math.round(p2[0] + (p2[0] - cx) * 0.35), y = Math.round(p2[1] + (p2[1] - cy) * 0.35); if (x >= 0 && y >= 0 && x < w && y < h) { ring += g[y * w + x]; rn++; } }
-      const mean = br / a, con = rn ? mean - ring / rn : mean - t; if (con < 25) continue;
-      const score = Math.min(fill, 1 / fill) * Math.sqrt(a) * con;
+      const cx = q.reduce((s2, p2) => s2 + p2[0], 0) / 4, cy = q.reduce((s2, p2) => s2 + p2[1], 0) / 4, rv = [];
+      for (const ex of [0.3, 0.6]) for (let i = 0; i < 4; i++) for (const f2 of [0, 0.5]) { const A = q[i], B = q[(i + 1) % 4], px = A[0] + (B[0] - A[0]) * f2, py = A[1] + (B[1] - A[1]) * f2, x = Math.round(px + (px - cx) * ex), y = Math.round(py + (py - cy) * ex); if (x >= 0 && y >= 0 && x < w && y < h) rv.push(g[y * w + x]); }
+      rv.sort((u, v) => u - v); const mean = br / a, ringM = rv.length ? rv[rv.length >> 1] : t, con = mean - ringM;
+      if (con < 12 || mean < p90 + 4) continue;   // Blatt: deutlich heller als die Umgebung und unter den hellsten Flächen im Bild (Fliesen o. Ä. scheiden aus)
+      // Kantenschärfe entlang der Seiten: ein Blatt hat scharfe Kanten, Spiegelungen/Lichtflecken weiche – so wird ein angrenzender Lichtfleck nicht mitgenommen
+      let es = 0, en = 0, emin = Infinity; const Gv = (x, y) => { x = Math.round(x); y = Math.round(y); return x >= 0 && y >= 0 && x < w && y < h ? g[y * w + x] : NaN; };
+      for (let i = 0; i < 4; i++) { const A = q[i], B = q[(i + 1) % 4], dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy); let nx = -dy / L, ny = dx / L; const mx = (A[0] + B[0]) / 2, my = (A[1] + B[1]) / 2; if ((mx - cx) * nx + (my - cy) * ny < 0) { nx = -nx; ny = -ny; }
+        let ss = 0, sn = 0; for (let j = 1; j < 10; j++) { const t2 = j / 10, px = A[0] + dx * t2, py = A[1] + dy * t2, vi = Gv(px - nx * 2, py - ny * 2), vo = Gv(px + nx * 2.5, py + ny * 2.5); if (isFinite(vi) && isFinite(vo)) { ss += vi - vo; sn++; } }
+        if (sn) { const v = ss / sn; es += v; en++; emin = Math.min(emin, v); } }
+      const esc = en ? es / en : 0; if (esc < 10 || emin < 4) continue;
+      const score = Math.min(fill, 1 / fill) * Math.sqrt(a) * Math.min(con, 80) * Math.min(1, emin / esc + 0.3);
       if (!best || score > best.score) best = {score, q: q.map(p2 => [(p2[0] + 0.5) / k, (p2[1] + 0.5) / k]), r: 4 / k};
     }
   }
@@ -2911,9 +2924,9 @@ async function camStart() {
 }
 function camStopStream() { if (CAM.stream) { for (const t of CAM.stream.getTracks()) t.stop(); CAM.stream = null; CAM.track = null; } const v = $('#camV'); if (v) v.srcObject = null; cancelAnimationFrame(CAM.raf); }
 function camClose(silent) {
-  const mode = CAM.mode, shots = CAM.shots; camStopStream(); CAM.mode = ''; CAM.shots = []; $('#camDlg').hidden = true; document.body.style.overflow = ''; $('#camThumb').hidden = true;
+  const mode = CAM.mode, shots = CAM.shots; camStopStream(); CAM.mode = ''; CAM.shots = []; $('#camDlg').hidden = true; $('#camDark').hidden = true; document.body.style.overflow = ''; $('#camThumb').hidden = true;
   if (!silent && mode === 'scan' && shots.length) { show('scanner'); scFiles(shots); }
-  if (!silent && mode === 'draw' && CD.pts.length) toast(`Umriss mit ${CD.pts.length} Ecken noch nicht übernommen – Kamera › Zeichnen › „Raum fertig“`, 6000);
+  if (!silent && mode === 'draw' && CD.pts.length) toast(`Umriss mit ${CD.pts.length} Ecken noch nicht übernommen – Kamera › Zeichnen › „Raum ✓“`, 6000);
   if (!silent && mode === 'room') { show('messen'); rsRender(); setTimeout(() => $('#rsCard').scrollIntoView({block: 'start', behavior: 'smooth'}), 60); }
 }
 // Wasserwaage (Handy gerade halten) – auf dem iPhone mit Erlaubnis
@@ -2937,16 +2950,17 @@ function camLoop(ts) {
     c.setLineDash([10, 8]); c.lineWidth = 2; c.strokeStyle = 'rgba(255,210,63,.9)';
     for (const fx of [0.06, 0.94]) { c.beginPath(); c.moveTo(X(m.vw * fx), Y(m.vh * 0.08)); c.lineTo(X(m.vw * fx), Y(m.vh * 0.92)); c.stroke(); }
     c.setLineDash([]); c.fillStyle = 'rgba(255,210,63,.95)'; c.font = '600 13px Barlow, sans-serif'; c.textAlign = 'center';
-    c.fillText('linke Ecke', X(m.vw * 0.06) + 34, Y(m.vh * 0.08) + 4); c.fillText('rechte Ecke', X(m.vw * 0.94) - 38, Y(m.vh * 0.08) + 4);
+    c.shadowColor = 'rgba(0,0,0,.9)'; c.shadowBlur = 4; c.textAlign = 'left'; c.fillText('linke Ecke', X(m.vw * 0.06) + 6, Y(m.vh * 0.45)); c.textAlign = 'right'; c.fillText('rechte Ecke', X(m.vw * 0.94) - 6, Y(m.vh * 0.45)); c.textAlign = 'center'; c.shadowBlur = 0;
     // Wasserwaage
-    if (CAM.level) { const L = $('#camLevel'), portrait = innerHeight >= innerWidth, roll = portrait ? CAM.level.g : (CAM.level.b || 0), pitch = portrait ? CAM.level.b - 90 : 0, ok = Math.abs(roll) < 2.5 && Math.abs(pitch) < 10;
-      L.hidden = false; L.classList.toggle('ok', ok); L.firstElementChild.style.transform = `rotate(${clamp(-roll, -45, 45)}deg)`; L.lastElementChild.textContent = ok ? 'gerade ✓' : Math.abs(pitch) >= 10 ? (pitch > 0 ? 'Handy weniger kippen' : 'Handy aufrichten') : 'gerade halten'; }
+    if (CAM.level) { const L = $('#camLevel'), portrait = innerHeight >= innerWidth, roll = portrait ? CAM.level.g : (CAM.level.b || 0), pitch = portrait ? CAM.level.b - 90 : 0, ok = Math.abs(roll) < 4 && Math.abs(pitch) < 18;
+      L.hidden = false; L.classList.toggle('ok', ok); L.firstElementChild.style.transform = `rotate(${clamp(-roll, -45, 45)}deg)`; L.lastElementChild.textContent = ok ? 'gerade ✓' : Math.abs(pitch) >= 18 ? (pitch > 0 ? 'Handy weniger kippen' : 'Handy aufrichten') : 'gerade halten'; }
     // Auto: neue Wand ruhig gehalten → auslösen
     if (ts - CAM.t > 200) { CAM.t = ts; const tn = camTiny(v); const mv = CAM.prev ? tinyDiff(tn, CAM.prev) : 99; CAM.prev = tn;
       const changed = !CAM.lastShot || tinyDiff(tn, CAM.lastShot) > 16; CAM.still = mv < 3.5 && changed ? CAM.still + 1 : 0;
       if (CAM.auto.room && !$('#camShot').disabled && $('#camLenRow').hidden) { camRing(CAM.still / 6); if (CAM.still >= 6) { CAM.still = 0; camRing(0); camShoot(); } else if (!changed && CAM.lastShot) $('#camMsg').textContent = 'Diese Wand ist aufgenommen – weiter nach rechts drehen.'; }
       else camRing(0); }
   }
+  if (ts - (CAM.dt || 0) > 500) { CAM.dt = ts; const tn = camTiny(v); let sm = 0; for (const x of tn) sm += x; const dark = sm / tn.length < 45; $('#camDark').hidden = !dark || CAM.torch; if (dark) $('#camDark').textContent = $('#camTorch').hidden ? 'Zu dunkel – bitte Raumlicht einschalten' : 'Zu dunkel – Licht 🔦 einschalten'; if (dark && !$('#camTorch').hidden) $('#camTorch').classList.add('pulse'); else $('#camTorch').classList.remove('pulse'); }
   if (CAM.mode === 'draw') { cdLoop(ts, v, m, c, X, Y); return; }
   if ((CAM.mode === 'scan' || CAM.mode === 'meas') && ts - CAM.t > (CAM.mode === 'scan' ? 220 : 350)) {
     CAM.t = ts; const t = document.createElement('canvas'), k = (CAM.mode === 'scan' ? 480 : 640) / Math.max(m.vw, m.vh); t.width = Math.round(m.vw * k); t.height = Math.round(m.vh * k); t.getContext('2d').drawImage(v, 0, 0, t.width, t.height);
@@ -3021,7 +3035,7 @@ function cdLab(c, t, x, y) { c.font = '700 13px Barlow, sans-serif'; const w = c
 function cdUI(ts = performance.now()) {
   if (CAM.mode !== 'draw') return; const fresh = CD.quad && ts - CD.seen < 700, n = CD.pts.length;
   $('#camShot').disabled = !CAM.stream || !fresh || CD.closed; $('#camUndo').disabled = !n; $('#camDone').disabled = n < 3; camCount();
-  $('#camMsg').textContent = !CD.quad || !fresh ? 'A4-Blatt flach auf den Boden legen und ins Bild nehmen.' : CD.closed ? 'Umriss geschlossen – „Raum fertig“ übernimmt ihn in den Plan.' : !n ? 'Blatt erkannt ✓ – Fadenkreuz auf die erste Raumecke am Boden, dann auslösen.' : n < 3 ? `Ecke ${n + 1}: Fadenkreuz auf die nächste Ecke – das Blatt im Bild behalten.` : 'Weitere Ecke setzen – oder die grüne Startecke antippen bzw. „Raum fertig“.';
+  $('#camMsg').textContent = !CD.quad || !fresh ? 'A4-Blatt flach auf den Boden legen und ins Bild nehmen.' : CD.closed ? 'Umriss geschlossen – „Raum ✓“ übernimmt ihn in den Plan.' : !n ? 'Blatt erkannt ✓ – Fadenkreuz auf die erste Raumecke am Boden, dann auslösen.' : n < 3 ? `Ecke ${n + 1}: Fadenkreuz auf die nächste Ecke – das Blatt im Bild behalten.` : 'Weitere Ecke setzen – oder die grüne Startecke antippen bzw. „Raum ✓“.';
   cdMini();
 }
 function cdAdd(vx, vy) {
@@ -3090,7 +3104,7 @@ function rsDraw(cv = $('#rsc')) {
   if (!cv || !cv.offsetWidth) return; const dpr = devicePixelRatio || 1, Wd = cv.offsetWidth, Ht = cv.offsetHeight; cv.width = Wd * dpr; cv.height = Ht * dpr; const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
   c.clearRect(0, 0, Wd, Ht); c.strokeStyle = 'rgba(255,255,255,.12)'; c.lineWidth = 1; for (let x = 0; x < Wd; x += 20) { c.beginPath(); c.moveTo(x + .5, 0); c.lineTo(x + .5, Ht); c.stroke(); } for (let y = 0; y < Ht; y += 20) { c.beginPath(); c.moveTo(0, y + .5); c.lineTo(Wd, y + .5); c.stroke(); }
   const P = rsPolyline(), C = rsClosed(), all = [...P, ...(C ? C.pts : [])];
-  if (RS.walls.length === 0) { c.fillStyle = 'rgba(255,255,255,.85)'; c.font = '600 15px Barlow, sans-serif'; c.textAlign = 'center'; c.fillText('Erste Wand fotografieren –', Wd / 2, Ht / 2 - 10); c.fillText('der Grundriss entsteht hier', Wd / 2, Ht / 2 + 12); return; }
+  if (RS.walls.length === 0) { c.fillStyle = 'rgba(255,255,255,.85)'; const fs = Math.max(10, Math.min(15, Wd / 15)); c.font = `600 ${fs}px Barlow, sans-serif`; c.textAlign = 'center'; c.fillText(cv.id === 'camMini' ? 'Grundriss' : 'Erste Wand fotografieren –', Wd / 2, Ht / 2 - fs * 0.6); c.fillText(cv.id === 'camMini' ? 'entsteht hier' : 'der Grundriss entsteht hier', Wd / 2, Ht / 2 + fs * 0.9); return; }
   const b = bounds(all), pad = Math.min(46, Wd * 0.13), sc = Math.min((Wd - 2 * pad) / Math.max(b[2] - b[0], 0.5), (Ht - 2 * pad) / Math.max(b[3] - b[1], 0.5)), ox = (Wd - (b[2] - b[0]) * sc) / 2 - b[0] * sc, oy = (Ht - (b[3] - b[1]) * sc) / 2 - b[1] * sc, T = q => [ox + q[0] * sc, oy + q[1] * sc];
   const lab = (t, x, y, col = '#fff') => { c.font = '600 12px Barlow, sans-serif'; const w = c.measureText(t).width + 10; c.fillStyle = 'rgba(16,45,90,.88)'; c.beginPath(); if (c.roundRect) c.roundRect(x - w / 2, y - 10, w, 20, 5); else c.rect(x - w / 2, y - 10, w, 20); c.fill(); c.fillStyle = col; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, x, y); };
   if (C) { c.beginPath(); C.pts.forEach((q, i) => { const [x, y] = T(q); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.closePath(); c.fillStyle = 'rgba(255,255,255,.10)'; c.fill(); if (C.how !== 'fehler') { const a = T(C.how === 'rect' ? C.pts[2] : P[P.length - 1]), z = T(C.how === 'rect' ? C.pts[3] : P[0]), z2 = C.how === 'rect' ? T(C.pts[0]) : null; c.setLineDash([7, 6]); c.strokeStyle = 'rgba(255,210,63,.95)'; c.lineWidth = 2; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(z[0], z[1]); if (z2) c.lineTo(z2[0], z2[1]); c.stroke(); c.setLineDash([]); } }
