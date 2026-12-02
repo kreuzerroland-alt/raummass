@@ -141,6 +141,11 @@ details[open] summary{margin-bottom:12px}
 .msr label{min-width:150px}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30;max-width:90vw;text-align:center}
 .toast.show{opacity:1}
+.lmBig{display:flex;align-items:baseline;gap:10px;justify-content:center}.lmBig b{font:700 64px/1 Barlow,sans-serif;font-variant-numeric:tabular-nums}.lmBig span{color:var(--mut);font-weight:600}
+.lmBar{position:relative;height:16px;border-radius:99px;background:linear-gradient(90deg,#2ecc71 0 62.5%,#ffd23f 62.5% 72.9%,#e63946 72.9%);opacity:.9;margin:6px 0 18px}.lmBar i{position:absolute;top:-4px;bottom:-4px;width:4px;border-radius:2px;background:#0f1b2d;left:0;transition:left .1s linear}
+.lmBar em{position:absolute;top:18px;transform:translateX(-50%);font:600 11px Barlow,sans-serif;font-style:normal;color:var(--mut)}
+.lmVerd{border-radius:10px;padding:8px 12px;margin:0;font-weight:600}.lmVerd.ok{background:#e3f6ea}.lmVerd.warn{background:#fff4cc}.lmVerd.err{background:#fde2e4}
+.lmTab{width:100%;border-collapse:collapse;font-size:14px}.lmTab td,.lmTab th{padding:6px 4px;border-bottom:1px solid rgba(0,0,0,.08);text-align:left}.lmTab td.n{text-align:right;font-variant-numeric:tabular-nums}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;place-items:center;padding:12px;z-index:20}
 .modal.open{display:grid}
 .modal form{background:var(--bg);border-radius:16px;padding:20px;width:min(560px,100%);max-height:calc(100dvh - 24px);overflow:auto;display:grid;gap:12px}
@@ -519,6 +524,12 @@ label.chkl{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--in
     <div class="acts" style="margin:8px 0 0"><label class="b" for="rsDxf" style="display:inline-flex">LiDAR-Scan / DXF laden</label></div>
     <input type="file" id="rsDxf" class="file" accept=".dxf,application/dxf,image/vnd.dxf">
   </div>
+  <div class="card" id="lmCard" style="margin-top:14px">
+    <h2>Lärm messen</h2>
+    <p class="mut" style="margin:0 0 10px">Mit dem Mikrofon des Handys: Momentanpegel, Mittelungspegel L<sub>Aeq</sub>, Höchstwert und Tages-Lärmexpositionspegel L<sub>A,EX,8h</sub> mit Bewertung nach VOLV. Messwert lässt sich einer Maschine zuweisen.</p>
+    <div class="acts" style="margin:0"><button class="b pri" id="lmOpen">🎤 Lärmmessung starten</button><button class="b" id="lmCsv" hidden>Messungen als CSV</button></div>
+    <div id="lmList" style="margin-top:10px"></div>
+  </div>
 </section>
 </main>
 
@@ -592,6 +603,30 @@ label.chkl{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--in
     <div class="acts" style="margin:0"><button type="button" class="b" id="camPickX">Abbrechen</button></div>
   </form>
 </div>
+<div class="modal" id="lmDlg">
+  <form onsubmit="return false" style="max-width:520px">
+    <h2 style="margin:0">Lärmmessung <span class="mut" id="lmCalTag" style="font-size:14px;font-weight:600"></span></h2>
+    <div class="lmBig"><b id="lmNow">–</b><span>dB(A)</span></div>
+    <div class="lmBar" aria-hidden="true"><i id="lmFill"></i><em style="left:25%">50</em><em style="left:50%">65</em><em style="left:62.5%">80</em><em style="left:72.9%">85</em></div>
+    <div class="stats" style="margin:0"><div>L<sub>Aeq</sub><b id="lmEq">–</b></div><div>L<sub>AFmax</sub><b id="lmMax">–</b></div><div>Spitze ca.<b id="lmPk">–</b></div><div>Dauer<b id="lmDur">0 s</b></div></div>
+    <p class="mut" id="lmMsg" style="margin:0">Handy ruhig halten, Mikrofon (unten am Handy) zur Schallquelle – bei Maschinen in 1 m Abstand. Mindestens 30 s messen.</p>
+    <div class="acts" style="margin:0"><button type="button" class="b pri" id="lmGo">▶ Start</button><button type="button" class="b" id="lmRe">Neu messen</button></div>
+    <div class="fg">
+      <label>Ort / Tätigkeit<input id="lmName" placeholder="z. B. Bandsäge, Bedienplatz"></label>
+      <label>Einwirkdauer pro Tag (h)<input id="lmH" type="number" step="0.25" min="0" value="8" inputmode="decimal"></label>
+      <label>Maschine zuweisen<select id="lmMach"></select></label>
+      <label>Abstand zur Maschine (m)<input id="lmDist" type="number" step="0.1" min="0.1" value="1" inputmode="decimal"></label>
+    </div>
+    <p class="lmVerd" id="lmEx" hidden></p>
+    <details><summary><b>Kalibrieren</b> – für genauere Werte</summary>
+      <p class="mut" style="margin:8px 0">Handy-Mikrofone sind unterschiedlich empfindlich. Am besten neben einem Schallpegelmesser messen und dessen Wert eintragen, oder die Korrektur direkt einstellen. Gilt für dieses Gerät.</p>
+      <div class="fg"><label>Referenzwert vom Schallpegelmesser (dB(A))<input id="lmRef" type="number" step="0.1" inputmode="decimal" placeholder="z. B. 82,5"></label><label>Korrektur (dB)<input id="lmCal" type="number" step="0.5" inputmode="decimal" value="0"></label></div>
+      <div class="acts" style="margin:6px 0 0"><button type="button" class="b" id="lmCalGo">Auf Referenz abgleichen (L<sub>Aeq</sub>)</button></div>
+    </details>
+    <p class="note" style="margin:0">Richtwert – ersetzt keine Messung mit geeichtem Schallpegelmesser (Klasse 1/2 nach EN 61672). Handy-Mikrofone messen sehr laute Geräusche (über ca. 100 dB) und Spitzen oft zu niedrig. Spitze ist ungewichtet, nur grober Hinweis auf L<sub>C,peak</sub>.</p>
+    <div class="acts" style="margin:0"><button type="button" class="b" id="lmX">Schließen</button><button type="button" class="b pri" id="lmSave" disabled>Messung speichern</button></div>
+  </form>
+</div>
 <div class="modal" id="saveDlg">
   <form id="svForm" style="max-width:460px">
     <h2 style="margin:0" id="svTitle">Speichern unter</h2>
@@ -660,7 +695,7 @@ const FLAT = {seq: 4, sample: true, meta: {...META0}, machines: [], ways: [], ex
   {id: 2, name: 'Schlafzimmer', h: 2.6, pts: [[5.35,0],[9.15,0],[9.15,3.6],[5.35,3.6]]},
   {id: 3, name: 'Bad', h: 2.6, pts: [[5.35,3.75],[7.55,3.75],[7.55,5.4],[5.35,5.4]]}]};
 const clone = o => JSON.parse(JSON.stringify(o));
-function norm(s) { s.name = s.name || (s.meta && s.meta.projekt) || 'Mein Plan'; s.lights = s.lights || []; s.exz = s.exz || []; s.draw = Array.isArray(s.draw) ? s.draw.filter(d => d && Array.isArray(d.pts) && d.pts.length) : []; s.awk = Object.assign({anlass: '', ma: '', branche: '', zweck: '', verfahren: '', einsatz: '', verantw: '', trennung: '', schulung: '', aufz: '', zukunft: '', items: []}, s.awk || {}); s.awk.items = Array.isArray(s.awk.items) ? s.awk.items : []; s.bso = Object.assign({runs: [], manual: {}}, s.bso || {}); s.bso.runs = Array.isArray(s.bso.runs) ? s.bso.runs.slice(-10) : []; s.rooms = s.rooms || []; s.machines = s.machines || []; s.ways = s.ways || []; s.exits = s.exits || []; s.meta = Object.assign({}, META0, s.meta || {}); s.seq = s.seq || 1; for (const k of ['rooms','machines','ways','exits','lights','exz','draw']) for (const o of s[k]) s.seq = Math.max(s.seq, (+o.id || 0) + 1); return s; }
+function norm(s) { s.name = s.name || (s.meta && s.meta.projekt) || 'Mein Plan'; s.lights = s.lights || []; s.exz = s.exz || []; s.draw = Array.isArray(s.draw) ? s.draw.filter(d => d && Array.isArray(d.pts) && d.pts.length) : []; s.awk = Object.assign({anlass: '', ma: '', branche: '', zweck: '', verfahren: '', einsatz: '', verantw: '', trennung: '', schulung: '', aufz: '', zukunft: '', items: []}, s.awk || {}); s.awk.items = Array.isArray(s.awk.items) ? s.awk.items : []; s.bso = Object.assign({runs: [], manual: {}}, s.bso || {}); s.bso.runs = Array.isArray(s.bso.runs) ? s.bso.runs.slice(-10) : []; s.lm = Array.isArray(s.lm) ? s.lm.filter(x => x && isFinite(x.laeq)) : []; s.rooms = s.rooms || []; s.machines = s.machines || []; s.ways = s.ways || []; s.exits = s.exits || []; s.meta = Object.assign({}, META0, s.meta || {}); s.seq = s.seq || 1; for (const k of ['rooms','machines','ways','exits','lights','exz','draw','lm']) for (const o of s[k]) s.seq = Math.max(s.seq, (+o.id || 0) + 1); return s; }
 function load() { try { let s = JSON.parse(localStorage.getItem('raummass-v2')); if (!s) s = JSON.parse(localStorage.getItem('raummass-v1')); if (s && Array.isArray(s.rooms)) return norm(s); } catch (e) {} try { const el = document.getElementById('initPlan'); if (el) { const s = JSON.parse(el.textContent); if (s && Array.isArray(s.rooms)) return norm(s); } } catch (e) {} return null; }
 function lsSave() { try { localStorage.setItem('raummass-v2', JSON.stringify(S)); } catch (e) {} }
 function store() { S.updated = Date.now(); S.touched = true; lsSave(); cloudSave(); }
@@ -674,7 +709,7 @@ const V = {s: 30, ox: 40, oy: 40};
 function snapshot() { hist.push(JSON.stringify(S)); if (hist.length > 80) hist.shift(); }
 function undo() { if (!hist.length) { toast('Nichts zum Rückgängigmachen'); return; } S = norm(JSON.parse(hist.pop())); if (sel && !getSel()) sel = null; commit(); }
 let pT = 0;
-function rerender() { runChecks(); drawP(); clearTimeout(pT); pT = setTimeout(panel, 0); if (typeof R3 !== 'undefined' && R3 && !$('#v3d').hidden) build3D(); }
+function rerender() { runChecks(); drawP(); if (typeof lmList === 'function') lmList(); clearTimeout(pT); pT = setTimeout(panel, 0); if (typeof R3 !== 'undefined' && R3 && !$('#v3d').hidden) build3D(); }
 function commit() { store(); rerender(); }
 const LIST = {room: 'rooms', mach: 'machines', way: 'ways', exit: 'exits', light: 'lights', ex: 'exz', draw: 'draw'};
 const getSel = () => sel && S[LIST[sel.t]].find(o => o.id === sel.id);
@@ -747,6 +782,7 @@ function runChecks(light) {
     if (S.rooms.length && !S.rooms.some(r => inside(r.pts, m.x, m.y))) out.push(['warn', `${m.no} ${m.name} steht außerhalb aller Räume`]);
     const n = noiseR(m.db); if (n) out.push(['warn', `${m.no} ${m.name}: ${m.db} dB(A) – Lärmbereich ca. ${nf(n, 1)} m um die Maschine kennzeichnen`]);
   }
+  for (const x of S.lm || []) { const nm = 'Lärmmessung ' + (x.name || '#' + x.id); if (x.lex >= 85) out.push(['err', `${nm}: L(A,EX,8h) ≈ ${nf(x.lex, 1)} dB – über dem Expositionsgrenzwert 85 dB (VOLV § 3)`]); else if (x.lex >= 80) out.push(['warn', `${nm}: L(A,EX,8h) ≈ ${nf(x.lex, 1)} dB – über dem Auslösewert 80 dB (VOLV § 4)`]); if (x.pk >= 135) out.push(['warn', `${nm}: Spitze ca. ${nf(x.pk, 0)} dB – Spitzenpegel (Auslösewert 135 dB(C)) mit Schallpegelmesser prüfen`]); }
   if (S.machines.length && !S.ways.some(w => w.kind === 'flucht')) out.push(['warn', 'Noch kein Fluchtweg eingezeichnet']);
   if (S.machines.length && !S.exits.length) out.push(['warn', 'Noch kein Notausgang gesetzt']);
   if (!out.length) out.push(['ok', S.machines.length ? 'Keine Auffälligkeiten' : 'Füge Maschinen, Flucht- und Verkehrswege hinzu, dann prüft die App Breiten und Abstände.']);
@@ -1657,9 +1693,9 @@ function panelInner() {
     P.innerHTML = `<h2>${esc(m.no)} · ${esc(m.name)}</h2><div class="fg">${fieldsHTML(MF, m, 'pm_')}</div>
     <div class="stats"><div>Stellfläche<b>${fa(m.w * m.d)}</b></div><div>inkl. Gefahrenbereich<b>${fa((m.w + 2 * m.zone) * (m.d + 2 * m.zone))}</b></div><div>Lärmbereich<b>${n ? '≈ ' + fm(n) : 'keiner'}</b></div><div>Abstand zur Wand<b>${(() => { const r = S.rooms.find(r2 => inside(r2.pts, m.x, m.y)); if (!r) return '–'; let d = Infinity; const body = mCorners(m, 0); for (let i = 0; i < r.pts.length; i++) { const a = r.pts[i], b = r.pts[(i + 1) % r.pts.length]; for (const q of body) d = Math.min(d, dPS(q, a, b)); } return fm(Math.max(0, d)); })()}</b></div></div>
     ${M.last ? `<div class="acts"><button class="b sm" data-mm="w">Messwert ${nf(M.last, 1)} cm → Breite</button><button class="b sm" data-mm="d">Messwert → Tiefe</button></div>` : ''}
-    <div class="acts"><button class="b sm" id="mex">Ex-Zone um Maschine</button><button class="b sm" id="mexm2a">Ex-Zonen Lösemittel-Teilereinigung (WKO-Muster)</button></div>
+    <div class="acts"><button class="b sm" id="mlm">🎤 Lärm messen</button><button class="b sm" id="mex">Ex-Zone um Maschine</button><button class="b sm" id="mexm2a">Ex-Zonen Lösemittel-Teilereinigung (WKO-Muster)</button></div>
     ${acts('<button class="b" id="mrot">Drehen 90°</button><button class="b" id="mdup">Duplizieren</button>')}`;
-    $('#mex').onclick = () => addExAround(m); $('#mexm2a').onclick = () => addExAround(m, 'm2a');
+    $('#mlm').onclick = () => lmOpen(m.id); $('#mex').onclick = () => addExAround(m); $('#mexm2a').onclick = () => addExAround(m, 'm2a');
     for (const d of MF) { const el = $('#pm_' + d[0]); el.onchange = () => { snapshot(); let v = readField(d, el); if (['w','d','h'].includes(d[0])) v = Math.max(0.05, v); if (d[0] === 'zone') v = Math.max(0, v); m[d[0]] = v; commit(); }; }
     P.querySelectorAll('[data-mm]').forEach(b => b.onclick = () => { snapshot(); m[b.dataset.mm] = r3(M.last / 100); commit(); });
     $('#mrot').onclick = () => { snapshot(); m.rot = ((+m.rot || 0) + 90) % 360; commit(); };
@@ -1902,6 +1938,7 @@ $('#fJson').onchange = e => {
       lights: (d.lights || []).filter(l => l && isFinite(l.x) && isFinite(l.y)).map((l, i) => ({id: +l.id || 4000 + i, kind: l.kind === 'rz' ? 'rz' : 'sb', x: +l.x, y: +l.y, r: +l.r || 4, hz: +l.hz || 20, lit: l.lit === 'an' ? 'an' : 'hinter', rot: +l.rot || 0, auto: !!l.auto})),
       exz: (d.exz || []).filter(z => z && isFinite(z.x) && isFinite(z.y)).map((z, i) => ({id: +z.id || 5000 + i, zone: String(z.zone || '2'), shape: z.shape === 'rect' ? 'rect' : 'circle', x: +z.x, y: +z.y, r: +z.r || 1.5, w: +z.w || 3, d: +z.d || 3, rot: +z.rot || 0, h: +z.h || 1, src: String(z.src || '').slice(0, 80)})),
       draw: (d.draw || []).filter(x => x && DK[x.k] && okP(x.pts) && x.pts.length).map((x, i) => ({...dNew(x.k, x.pts.map(q => [+q[0], +q[1]])), ...Object.fromEntries(['text', 'col', 'fs', 'rot', 'th', 'h', 'off', 'dash', 'fill'].filter(k => x[k] !== undefined).map(k => [k, x[k]])), id: +x.id || 6000 + i, text: String(x.text || '').slice(0, 120)})),
+      lm: (d.lm || []).filter(x => x && isFinite(x.laeq)).map((x, i) => ({id: +x.id || 7000 + i, name: String(x.name || '').slice(0, 80), laeq: +x.laeq, lmax: +x.lmax || +x.laeq, pk: +x.pk || 0, dur: +x.dur || 0, h: +x.h >= 0 ? +x.h : 8, lex: +x.lex || +x.laeq, t: +x.t || 0, mach: x.mach == null ? null : +x.mach, dist: +x.dist || 1, cal: !!x.cal})),
       awk: d.awk && typeof d.awk === 'object' ? d.awk : undefined, bso: d.bso && typeof d.bso === 'object' ? d.bso : undefined});
     replacePlan(s, (d.name ? String(d.name).slice(0, 80) : f.name.replace(/\.json$/i, ''))); toast('Plan geladen'); } catch (er) { toast('Datei ist kein Raummaß-Plan'); } };
   rd.readAsText(f); e.target.value = '';
@@ -2222,6 +2259,7 @@ function buildPDF(pts) {
     const tot = [0, 0, 0, 0, 0]; let TA = 0;
     for (const f of FZ) { if (y > 280) { doc.addPage('a4', 'portrait'); y = 20; } x = X0; const vals = [doc.splitTextToSize(pdfT(f.r.name), 44)[0], nf(f.A), nf(f.cats[1]), nf(f.cats[2]), nf(f.cats[3]), nf(f.cats[4]), nf(f.cats[0])]; vals.forEach((t, i) => { doc.text(t, i ? x + fc[i][1] - 2 : x + 1, y, {align: i ? 'right' : 'left'}); x += fc[i][1]; }); f.cats.forEach((v2, i) => tot[i] += v2); TA += f.A; y += 5; }
     doc.setFont('helvetica', 'bold'); x = X0; ['Summe (m2)', nf(TA), nf(tot[1]), nf(tot[2]), nf(tot[3]), nf(tot[4]), nf(tot[0])].forEach((t, i) => { doc.text(t, i ? x + fc[i][1] - 2 : x + 1, y, {align: i ? 'right' : 'left'}); x += fc[i][1]; }); doc.setFont('helvetica', 'normal'); y += 10; }
+  if ((S.lm || []).length) block('Lärmmessungen (Handy-Mikrofon, Richtwerte – VOLV: Auslösewert 80 dB, Grenzwert 85 dB)', S.lm.map(x => `${x.name || 'Messung'}: LAeq ${nf(x.laeq, 1)} dB(A), LAFmax ${nf(x.lmax, 1)} dB(A), Dauer ${lmDurT(x.dur)}, Einwirkdauer ${nf(x.h, 2)} h/Tag -> LA,EX,8h ${nf(x.lex, 1)} dB${x.cal ? '' : ' (Mikrofon nicht kalibriert)'}${x.t ? ', ' + new Date(x.t).toLocaleString('de-AT') : ''}`));
   block('Explosionsschutz (VEXAT)', [`Beurteilung: ${({ja: 'explosionsfähige Atmosphären möglich – Zoneneinteilung', nein: 'keine Zoneneinteilung nötig', offen: 'unvollständig'})[exVerdict()] || 'nicht durchgeführt'}.`, ...S.exz.map(z => `Zone ${z.zone}: ${z.shape === 'rect' ? nf(z.w) + ' × ' + nf(z.d) + ' m' : 'Radius ' + nf(z.r) + ' m'}, Höhe ${nf(z.h || 1)} m${z.src ? ', ' + z.src : ''}`), ...exItems().map(([l, t]) => ({err: 'Mangel: ', warn: 'Hinweis: ', ok: 'OK: '}[l]) + t)]);
   block('Sicherheitsbeleuchtung (AStV § 9, EN 1838)', [`${SB().length} Notleuchten, ${RZ().length} Rettungszeichen eingezeichnet.`, ...lightItems().map(([l, t]) => ({err: 'Mangel: ', warn: 'Hinweis: ', ok: 'OK: '}[l]) + t)]);
   block('Brandschutz – Fluchtweglängen (AStV § 17)', [`Automatische Brandmeldeanlage mit Rauchmeldern: ${S.meta.bma ? 'ja' : 'nein'}.`, ...fireItems().map(([l, t]) => ({err: 'Mangel: ', warn: 'Hinweis: ', ok: 'OK: '}[l]) + t), 'Ermittelt als Gehweg um Maschinen herum zum nächsten Ausgang des jeweiligen Raums; Türen zwischen Räumen nicht erfasst.']);
@@ -2775,6 +2813,86 @@ $('#mClear').onclick = () => { M.pts = []; drawM(); measUI(); };
 const setMode = m => { M.mode = m; M.pts = []; $('#mLine').setAttribute('aria-pressed', m === 'line'); $('#mPoly').setAttribute('aria-pressed', m === 'poly'); drawM(); measUI(); };
 $('#mLine').onclick = () => setMode('line');
 $('#mPoly').onclick = () => setMode('poly');
+
+
+/* ---------- Lärmmessung (Mikrofon, A-Bewertung, Zeitbewertung Fast, LAeq, LA,EX,8h nach VOLV) ---------- */
+const LM = {ctx: null, stream: null, an: null, raw: null, buf: null, rbuf: null, tm: 0, run: false, E: 0, T: 0, fast: 0, max: -Infinity, pk: -Infinity, last: 0, mach: null};
+const LMBASE = 110;   // Pegel bei 0 dBFS (RMS) – typischer Wert für Handy-Mikrofone ohne automatische Verstärkung; per Kalibrierung anpassbar
+const lmCal = () => { try { return +localStorage.getItem('raummass-lmcal') || 0; } catch (e) { return 0; } };
+const lmCalSet = v => { try { localStorage.setItem('raummass-lmcal', String(v)); localStorage.setItem('raummass-lmcal-ok', '1'); } catch (e) {} };
+const lmCalOk = () => { try { return localStorage.getItem('raummass-lmcal-ok') === '1'; } catch (e) { return false; } };
+const lmDurT = s2 => s2 >= 60 ? Math.floor(s2 / 60) + ' min ' + Math.round(s2 % 60) + ' s' : Math.round(s2) + ' s';
+// A-Bewertungsfilter (IEC 61672) als drei IIR-Abschnitte 2. Ordnung, bilinear transformiert, bei 1 kHz auf 0 dB normiert
+function aWeightSections(fs) {
+  const w = f => 2 * fs * Math.tan(Math.PI * f / fs), p1 = w(20.598997), p2 = w(107.65265), p3 = w(737.86223), p4 = w(12194.217), K = 2 * fs;
+  const lin = p => [K + p, p - K], mul = (a, b) => { const r = new Array(a.length + b.length - 1).fill(0); a.forEach((x, i) => b.forEach((y, j) => { r[i + j] += x * y; })); return r; };
+  const S = [{b: [1, -2, 1], a: mul(lin(p1), lin(p1))}, {b: [1, -2, 1], a: mul(lin(p2), lin(p3))}, {b: [1, 2, 1], a: mul(lin(p4), lin(p4))}];
+  for (const x of S) { const a0 = x.a[0]; x.a = x.a.map(v => v / a0); x.b = x.b.map(v => v / a0); }
+  const resp = (x, f) => { const om = 2 * Math.PI * f / fs, ev = c => { let re = 0, im = 0; c.forEach((v, k) => { re += v * Math.cos(-om * k); im += v * Math.sin(-om * k); }); return Math.hypot(re, im); }; return ev(x.b) / ev(x.a); };
+  const g = S.reduce((acc, x) => acc * resp(x, 1000), 1); S[2].b = S[2].b.map(v => v / g); S.resp = f => S.reduce((acc, x) => acc * resp(x, f), 1); return S;
+}
+function lmMachSel(id) { $('#lmMach').innerHTML = '<option value="">– keine –</option>' + S.machines.map(m => `<option value="${m.id}" ${m.id === id ? 'selected' : ''}>${esc(m.no + ' ' + m.name)}</option>`).join(''); }
+function lmOpen(machId = null) {
+  LM.mach = machId; lmMachSel(machId); const m = S.machines.find(x => x.id === machId); $('#lmName').value = m ? m.no + ' ' + m.name : ''; $('#lmDist').value = '1';
+  $('#lmCal').value = String(lmCal()); $('#lmCalTag').textContent = lmCalOk() ? '' : '· nicht kalibriert'; lmReset(); $('#lmDlg').classList.add('open');
+}
+function lmReset() { LM.E = 0; LM.T = 0; LM.fast = 0; LM.max = -Infinity; LM.pk = -Infinity; LM.last = 0; lmShow(); }
+async function lmStart() {
+  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { $('#lmMsg').textContent = 'Dieser Browser bietet kein Mikrofon an.'; return; }
+  try {
+    LM.stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: false}, video: false});
+  } catch (e) {
+    $('#lmMsg').textContent = !STANDALONE ? 'Das Mikrofon ist innerhalb von Claude gesperrt. Lärmmessung in der Live-Version (Safari: kreuzerroland-alt.github.io/raummass) verwenden.' : IOS ? 'Mikrofon nicht erlaubt. Freigeben: in Safari links in der Adressleiste auf „aA“ › Website-Einstellungen › Mikrofon › Erlauben.' : 'Mikrofon nicht erlaubt – im Browser neben der Adresse freigeben.'; return;
+  }
+  const AC = window.AudioContext || window.webkitAudioContext; LM.ctx = new AC(); try { await LM.ctx.resume(); } catch (e) {}
+  const src = LM.ctx.createMediaStreamSource(LM.stream); let node = src;
+  if (LM.ctx.createIIRFilter) for (const x of aWeightSections(LM.ctx.sampleRate)) { const f = LM.ctx.createIIRFilter(x.b, x.a); node.connect(f); node = f; }
+  LM.aw = !!LM.ctx.createIIRFilter;
+  LM.an = LM.ctx.createAnalyser(); LM.an.fftSize = 2048; node.connect(LM.an); LM.raw = LM.ctx.createAnalyser(); LM.raw.fftSize = 2048; src.connect(LM.raw);
+  LM.buf = new Float32Array(LM.an.fftSize); LM.rbuf = new Float32Array(LM.raw.fftSize);
+  LM.run = true; LM.last = performance.now(); LM.tm = setInterval(lmTick, 50); $('#lmGo').textContent = '■ Stopp'; $('#lmMsg').textContent = LM.aw ? 'Messung läuft …' : 'Messung läuft (ohne A-Bewertung – Browser zu alt) …';
+}
+function lmStop() { LM.run = false; clearInterval(LM.tm); if (LM.stream) for (const t of LM.stream.getTracks()) t.stop(); LM.stream = null; if (LM.ctx) { try { LM.ctx.close(); } catch (e) {} } LM.ctx = null; $('#lmGo').textContent = LM.T ? '▶ Weiter messen' : '▶ Start'; if (LM.T) $('#lmMsg').textContent = 'Messung angehalten.'; lmShow(); }
+function lmTick() {
+  if (!LM.run || !LM.an) return; const now = performance.now(), dt = Math.min(0.5, (now - LM.last) / 1000); LM.last = now;
+  LM.an.getFloatTimeDomainData(LM.buf); let ms = 0; for (const v of LM.buf) ms += v * v; ms /= LM.buf.length;
+  LM.raw.getFloatTimeDomainData(LM.rbuf); let pk = 0; for (const v of LM.rbuf) pk = Math.max(pk, Math.abs(v));
+  const a = 1 - Math.exp(-dt / 0.125); LM.fast = LM.T ? LM.fast + a * (ms - LM.fast) : ms; LM.E += ms * dt; LM.T += dt;
+  const C = LMBASE + lmCal(), L = 10 * Math.log10(Math.max(LM.fast, 1e-12)) + C; if (LM.T > 0.3) LM.max = Math.max(LM.max, L); LM.pk = Math.max(LM.pk, 20 * Math.log10(Math.max(pk, 1e-6)) + C); LM.now = L; lmShow();
+}
+const lmEq = () => LM.T ? 10 * Math.log10(Math.max(LM.E / LM.T, 1e-12)) + LMBASE + lmCal() : null;
+function lmShow() {
+  const eq = lmEq(), d1 = v => v == null || !isFinite(v) ? '–' : nf(v, 1);
+  $('#lmNow').textContent = LM.run && isFinite(LM.now) ? nf(LM.now, 0) : eq != null ? nf(eq, 0) : '–'; $('#lmFill').style.left = `calc(${clamp(((LM.run ? LM.now : eq) || 30) - 30, 0, 80) / 80 * 100}% - 2px)`;
+  $('#lmEq').textContent = d1(eq); $('#lmMax').textContent = d1(LM.max); $('#lmPk').textContent = d1(LM.pk); $('#lmDur').textContent = lmDurT(LM.T);
+  $('#lmSave').disabled = LM.T < 3; const V = $('#lmEx');
+  if (eq == null || LM.T < 3) { V.hidden = true; return; }
+  const h = Math.max(0, num($('#lmH').value, 8)), lex = h > 0 ? eq + 10 * Math.log10(h / 8) : -Infinity, lv = lex >= 85 ? 'err' : lex >= 80 ? 'warn' : 'ok';
+  V.hidden = false; V.className = 'lmVerd ' + lv;
+  V.innerHTML = `L<sub>A,EX,8h</sub> ≈ <b>${h > 0 ? nf(lex, 1) : '–'} dB</b> bei ${nf(h, 2)} h/Tag – ` + (lv === 'err' ? 'über dem Expositionsgrenzwert 85 dB (VOLV § 3): Lärmminderung, Gehörschutz tragen, Lärmbereich kennzeichnen.' : lv === 'warn' ? 'über dem Auslösewert 80 dB (VOLV § 4): Gehörschutz bereitstellen, Unterweisung, Maßnahmen planen.' : 'unter dem Auslösewert 80 dB.') + (LM.pk >= 135 ? ' Spitzenpegel möglicherweise über 135 dB(C) – mit Schallpegelmesser prüfen.' : '') + (eq > 50 && lex < 80 ? ` <span class="mut">Störender Lärm (VOLV § 5): Räume mit überwiegend geistiger Tätigkeit max. 50 dB, einfache Büroarbeit max. 65 dB.</span>` : '') + (LM.T < 30 ? ' <span class="mut">(noch kurze Messung)</span>' : '');
+}
+$('#lmOpen').onclick = () => lmOpen(null);
+$('#lmGo').onclick = () => { if (LM.run) lmStop(); else lmStart(); };
+$('#lmRe').onclick = () => { const r = LM.run; if (r) lmStop(); lmReset(); if (r) lmStart(); };
+$('#lmX').onclick = () => { lmStop(); $('#lmDlg').classList.remove('open'); };
+$('#lmDlg').addEventListener('click', e => { if (e.target.id === 'lmDlg') { lmStop(); $('#lmDlg').classList.remove('open'); } });
+$('#lmH').oninput = () => lmShow();
+$('#lmCal').onchange = () => { lmCalSet(num($('#lmCal').value, 0)); $('#lmCalTag').textContent = ''; lmShow(); };
+$('#lmCalGo').onclick = () => { const ref = num($('#lmRef').value, NaN), eq = lmEq(); if (!isFinite(ref) || eq == null) { toast('Erst messen und den Wert vom Schallpegelmesser eintragen'); return; } const c = Math.round((lmCal() + ref - eq) * 10) / 10; lmCalSet(c); $('#lmCal').value = String(c); $('#lmCalTag').textContent = ''; lmShow(); toast('Kalibriert: Korrektur ' + nf(c, 1) + ' dB'); };
+$('#lmSave').onclick = () => {
+  const eq = lmEq(); if (eq == null) return; const h = Math.max(0, num($('#lmH').value, 8)), dist = Math.max(0.1, num($('#lmDist').value, 1)), mid = $('#lmMach').value ? +$('#lmMach').value : null;
+  snapshot(); const x = {id: S.seq++, name: $('#lmName').value.trim().slice(0, 80), laeq: Math.round(eq * 10) / 10, lmax: Math.round(LM.max * 10) / 10, pk: Math.round(LM.pk * 10) / 10, dur: Math.round(LM.T), h, lex: Math.round((h > 0 ? eq + 10 * Math.log10(h / 8) : eq) * 10) / 10, t: Date.now(), mach: mid, dist, cal: lmCalOk()};
+  S.lm.push(x); let msg = 'Messung gespeichert';
+  const m = S.machines.find(q => q.id === mid); if (m) { const l1 = Math.round(eq + 20 * Math.log10(dist / 1)); m.db = l1; msg += ` – ${m.no}: ${l1} dB(A) in 1 m${Math.abs(dist - 1) > 0.05 ? ' (aus ' + nf(dist, 1) + ' m umgerechnet)' : ''}`; }
+  commit(); lmList(); toast(msg, 3600);
+};
+function lmList() {
+  const L = S.lm || []; $('#lmCsv').hidden = !L.length; const lv = v => v >= 85 ? 'color:#c62832;font-weight:700' : v >= 80 ? 'color:#a86b00;font-weight:700' : '';
+  $('#lmList').innerHTML = L.length ? `<table class="lmTab"><thead><tr><th>Ort</th><th class="n">L<sub>Aeq</sub></th><th class="n">max</th><th class="n">L<sub>EX,8h</sub></th><th></th></tr></thead><tbody>${L.map(x => `<tr><td>${esc(x.name || 'Messung')}<br><span class="mut" style="font-size:12px">${x.t ? new Date(x.t).toLocaleString('de-AT', {dateStyle: 'short', timeStyle: 'short'}) : ''} · ${lmDurT(x.dur)} · ${nf(x.h, 2)} h${x.cal ? '' : ' · unkalibriert'}</span></td><td class="n">${nf(x.laeq, 1)}</td><td class="n">${nf(x.lmax, 1)}</td><td class="n" style="${lv(x.lex)}">${nf(x.lex, 1)}</td><td><button class="b sm ghost" data-lmdel="${x.id}" title="Löschen" aria-label="Messung löschen">✕</button></td></tr>`).join('')}</tbody></table><p class="mut" style="font-size:13px;margin:6px 0 0">Werte in dB(A). Erscheinen im PDF für die Behörde und in der Prüfung.</p>` : '';
+  $('#lmList').querySelectorAll('[data-lmdel]').forEach(b => b.onclick = () => { snapshot(); S.lm = S.lm.filter(x => x.id !== +b.dataset.lmdel); commit(); lmList(); });
+}
+$('#lmCsv').onclick = () => { const rows = [['Ort', 'Datum', 'LAeq dB(A)', 'LAFmax dB(A)', 'Spitze ca. dB', 'Dauer s', 'Einwirkdauer h/Tag', 'LA,EX,8h dB', 'Maschine', 'Abstand m', 'kalibriert']].concat((S.lm || []).map(x => { const m = S.machines.find(q => q.id === x.mach); return [x.name, x.t ? new Date(x.t).toLocaleString('de-AT') : '', nf(x.laeq, 1), nf(x.lmax, 1), nf(x.pk, 1), x.dur, nf(x.h, 2), nf(x.lex, 1), m ? m.no + ' ' + m.name : '', nf(x.dist, 1), x.cal ? 'ja' : 'nein']; }));
+  saveFile(fileBase() + '_Laermmessungen.csv', new Blob(['\uFEFF' + rows.map(r => r.map(c => /[;"\n]/.test(String(c)) ? '"' + String(c).replace(/"/g, '""') + '"' : String(c)).join(';')).join('\r\n')], {type: 'text/csv;charset=utf-8'})); };
 
 /* ---------- Dokumentenscanner ---------- */
 const SCN = {pages: [], cur: null, filt: 'sw', back: null};
