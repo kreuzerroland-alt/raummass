@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Raummaß – Grundriss &amp; Maschinenplan</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -22,7 +22,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1320);--ink:light-dark(#0f1b2d,#e8eef7);--mut:light-dark(#566275,#9aa6b8);--line:light-dark(#dde2e8,#26324a);--bp:light-dark(#1f5aa6,#10396b);--card:light-dark(#f2f4f7,#131c2b);--red:#e63946;--grn:light-dark(#1a8a4a,#3fcf7a);--yel:light-dark(#a86b00,#ffd23f)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+body{touch-action:manipulation;margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
 header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:12px max(4vw,14px);border-bottom:1px solid var(--line)}
 h1{font:700 24px/1.05 Barlow,sans-serif;margin:0}
 h1 span{font:400 22px 'Architects Daughter',cursive;color:var(--red);margin-left:4px}
@@ -42,6 +42,7 @@ main{max-width:1240px;margin:0 auto;padding:14px max(4vw,14px) 48px}
 .chipst{position:absolute;right:10px;bottom:10px;border:0;border-radius:999px;min-height:36px;padding:0 14px;font:600 14px Barlow,sans-serif;cursor:pointer;color:#fff;background:rgba(10,20,35,.8);display:inline-flex;align-items:center;gap:8px}
 .chipst i{width:10px;height:10px;border-radius:50%;display:inline-block}
 .over.bot{top:auto;bottom:10px;left:auto;background:rgba(10,20,35,.7)}
+.mBtns{left:10px;right:auto;padding:6px}@media (max-width:600px){#mStage .over:not(.bot){font-size:12.5px;line-height:1.3;padding:6px 9px;top:6px;left:6px;right:6px}#mStage .over p{flex-basis:100%}}
 .tools{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 6px}
 .tools.sec{margin-top:0}
 .tools .sp{flex:1}
@@ -467,6 +468,7 @@ label.chkl{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--in
     <div class="stage photo" id="mStage">
       <canvas id="mc" aria-label="Foto zum Messen"></canvas>
       <div class="over"><p id="mStep"></p></div>
+      <div class="over bot mBtns"><button class="b sm ghost" id="mFit" title="Ganzes Foto zeigen">⤢ Ganzes Bild</button><button class="b sm ghost" id="mReset2" title="Referenz-Ecken und Messpunkte löschen">↺ Neu beginnen</button></div>
     </div>
     <div class="msr">
       <div class="r">
@@ -2554,7 +2556,9 @@ function quadOfHull(H) {
   return Q;
 }
 function findSheet(src, iw, ih) {
-  const k = 420 / Math.max(iw, ih), w = Math.max(8, Math.round(iw * k)), h = Math.max(8, Math.round(ih * k)), N = w * h, g = grayOf(src, 0, 0, iw, ih, w, h);
+  const k = 420 / Math.max(iw, ih), w = Math.max(8, Math.round(iw * k)), h = Math.max(8, Math.round(ih * k)), N = w * h, g = new Float32Array(N), chr = new Float32Array(N);
+  { const t0 = document.createElement('canvas'); t0.width = w; t0.height = h; const x0 = t0.getContext('2d', {willReadFrequently: true}); x0.drawImage(src, 0, 0, iw, ih, 0, 0, w, h); const d = x0.getImageData(0, 0, w, h).data;
+    for (let i = 0; i < N; i++) { const r = d[i * 4], gg = d[i * 4 + 1], bb = d[i * 4 + 2]; g[i] = r * 0.3 + gg * 0.59 + bb * 0.11; chr[i] = Math.max(r, gg, bb) - Math.min(r, gg, bb); } }
   const hist = new Array(256).fill(0); for (const v of g) hist[Math.min(255, v | 0)]++;
   let sum = 0; for (let i = 0; i < 256; i++) sum += i * hist[i]; let sB = 0, wB = 0, bv = 0, otsu = 128;
   for (let i = 0; i < 256; i++) { wB += hist[i]; if (!wB) continue; const wF = N - wB; if (!wF) break; sB += i * hist[i]; const v = wB * wF * (sB / wB - (sum - sB) / wF) ** 2; if (v > bv) { bv = v; otsu = i; } }
@@ -2568,14 +2572,23 @@ function findSheet(src, iw, ih) {
       while (st.length) { const i = st.pop(); px.push(i); br += g[i]; const x = i % w, y = (i / w) | 0; if (x === 0 || y === 0 || x === w - 1 || y === h - 1) border = true;
         if (x > 0 && !lab[i - 1] && g[i - 1] > t) { lab[i - 1] = id; st.push(i - 1); } if (x < w - 1 && !lab[i + 1] && g[i + 1] > t) { lab[i + 1] = id; st.push(i + 1); }
         if (y > 0 && !lab[i - w] && g[i - w] > t) { lab[i - w] = id; st.push(i - w); } if (y < h - 1 && !lab[i + w] && g[i + w] > t) { lab[i + w] = id; st.push(i + w); } }
-      const a = px.length; if (border || a < Math.max(30, N * 0.001) || a > N * 0.45) continue;
+      const a0 = px.length; if (border || a0 < Math.max(30, N * 0.001) || a0 > N * 0.45) continue;
+      // Löcher (Druck, Schrift, Zeichnungen auf dem Blatt) mitzählen: alles im Rahmen, was nicht von außen erreichbar ist
+      let bx0 = w, by0 = h, bx1 = 0, by1 = 0; for (const i of px) { const x = i % w, y = (i / w) | 0; if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; }
+      const bw = bx1 - bx0 + 3, bh = by1 - by0 + 3, out = new Uint8Array(bw * bh), stq = [0]; out[0] = 1; let reach = 0, chs = 0;
+      for (const i of px) out[((i / w | 0) - by0 + 1) * bw + (i % w) - bx0 + 1] = 2;
+      while (stq.length) { const j = stq.pop(); reach++; const x = j % bw, y = (j / bw) | 0; for (const nb of [x > 0 ? j - 1 : -1, x < bw - 1 ? j + 1 : -1, y > 0 ? j - bw : -1, y < bh - 1 ? j + bw : -1]) if (nb >= 0 && !out[nb]) { out[nb] = 1; stq.push(nb); } }
+      const a = bw * bh - reach;   // Fläche inkl. Löcher
+      for (const i of px) chs += chr[i];
       const q = quadOfHull(hull2(px.map(i => [i % w, (i / w) | 0]))); if (!q) continue;
       const qa = Math.abs(area(q)), fill = a / Math.max(qa, 1), sides = q.map((p2, i) => Math.hypot(q[(i + 1) % 4][0] - p2[0], q[(i + 1) % 4][1] - p2[1]));
       if (fill < 0.8 || fill > 1.4 || Math.min(...sides) < 5 || Math.min(...sides) / Math.max(...sides) < 0.15) continue;
       // Kontrast: Blatt deutlich heller als die Umgebung (Ring um das Objekt)
       const cx = q.reduce((s2, p2) => s2 + p2[0], 0) / 4, cy = q.reduce((s2, p2) => s2 + p2[1], 0) / 4, rv = [];
       for (const ex of [0.3, 0.6]) for (let i = 0; i < 4; i++) for (const f2 of [0, 0.5]) { const A = q[i], B = q[(i + 1) % 4], px = A[0] + (B[0] - A[0]) * f2, py = A[1] + (B[1] - A[1]) * f2, x = Math.round(px + (px - cx) * ex), y = Math.round(py + (py - cy) * ex); if (x >= 0 && y >= 0 && x < w && y < h) rv.push(g[y * w + x]); }
-      rv.sort((u, v) => u - v); const mean = br / a, ringM = rv.length ? rv[rv.length >> 1] : t, con = mean - ringM;
+      const rc = []; for (const ex of [0.3, 0.6]) for (const p2 of q) { const x = Math.round(p2[0] + (p2[0] - cx) * ex), y = Math.round(p2[1] + (p2[1] - cy) * ex); if (x >= 0 && y >= 0 && x < w && y < h) rc.push(chr[y * w + x]); } rc.sort((u, v) => u - v);
+      rv.sort((u, v) => u - v); const mean = br / a0, ringM = rv.length ? rv[rv.length >> 1] : t, con = mean - ringM, cMean = chs / a0, cRing = rc.length ? rc[rc.length >> 1] : 0;
+      if (cMean > 40 && cMean > cRing - 8) continue;   // Papier ist farblos (weiß/grau) – helle Holzdielen, Fliesen o. Ä. sind farbiger
       if (con < 12 || mean < p90 + 4) continue;   // Blatt: deutlich heller als die Umgebung und unter den hellsten Flächen im Bild (Fliesen o. Ä. scheiden aus)
       // Kantenschärfe entlang der Seiten: ein Blatt hat scharfe Kanten, Spiegelungen/Lichtflecken weiche – so wird ein angrenzender Lichtfleck nicht mitgenommen
       let es = 0, en = 0, emin = Infinity; const Gv = (x, y) => { x = Math.round(x); y = Math.round(y); return x >= 0 && y >= 0 && x < w && y < h ? g[y * w + x] : NaN; };
@@ -2583,7 +2596,7 @@ function findSheet(src, iw, ih) {
         let ss = 0, sn = 0; for (let j = 1; j < 10; j++) { const t2 = j / 10, px = A[0] + dx * t2, py = A[1] + dy * t2, vi = Gv(px - nx * 2, py - ny * 2), vo = Gv(px + nx * 2.5, py + ny * 2.5); if (isFinite(vi) && isFinite(vo)) { ss += vi - vo; sn++; } }
         if (sn) { const v = ss / sn; es += v; en++; emin = Math.min(emin, v); } }
       const esc = en ? es / en : 0; if (esc < 10 || emin < 4) continue;
-      const score = Math.min(fill, 1 / fill) * Math.sqrt(a) * Math.min(con, 80) * Math.min(1, emin / esc + 0.3);
+      const score = Math.min(fill, 1 / fill) * Math.sqrt(a) * Math.min(con, 80) * Math.min(1, emin / esc + 0.3) * clamp(1.4 - cMean / 60, 0.3, 1.2);
       if (!best || score > best.score) best = {score, q: q.map(p2 => [(p2[0] + 0.5) / k, (p2[1] + 0.5) / k]), r: 4 / k};
     }
   }
@@ -2688,7 +2701,7 @@ function drawM() {
   // Vergrößerte Ansicht der Referenz, wenn sie am Bildschirm klein ist
   if (M.H && !M.drag && M.ref.length === 4) {
     const bb = bounds(M.ref), sz = Math.max(bb[2] - bb[0], bb[3] - bb[1]) * MV.s;
-    if (sz < 130) { const R = Math.min(78, w * 0.22), cx = w - R - 12, cy = h - R - 12, pad = Math.max(bb[2] - bb[0], bb[3] - bb[1]) * 0.25, ex = Math.max(bb[2] - bb[0], bb[3] - bb[1]) + 2 * pad, z = (2 * R) / ex, mx = (bb[0] + bb[2]) / 2, my = (bb[1] + bb[3]) / 2;
+    if (sz < 130) { const R = Math.min(78, w * 0.22), cx = w - R - 12, cy = h - R - 62, pad = Math.max(bb[2] - bb[0], bb[3] - bb[1]) * 0.25, ex = Math.max(bb[2] - bb[0], bb[3] - bb[1]) + 2 * pad, z = (2 * R) / ex, mx = (bb[0] + bb[2]) / 2, my = (bb[1] + bb[3]) / 2;
       c.save(); c.beginPath(); c.roundRect ? c.roundRect(cx - R, cy - R, 2 * R, 2 * R, 12) : c.rect(cx - R, cy - R, 2 * R, 2 * R); c.clip(); c.fillStyle = '#000'; c.fillRect(cx - R, cy - R, 2 * R, 2 * R);
       c.drawImage(M.img, cx - mx * z, cy - my * z, M.iw * z, M.ih * z);
       c.beginPath(); M.ref.forEach((q, i) => { const X = cx + (q[0] - mx) * z, Y = cy + (q[1] - my) * z; i ? c.lineTo(X, Y) : c.moveTo(X, Y); }); c.closePath(); c.lineWidth = 2; c.strokeStyle = '#ffd23f'; c.stroke();
@@ -2727,7 +2740,7 @@ gestures(mc, MV, {
   hit(X, Y) { if (!M.img) return null; for (const k of ['pts', 'ref']) for (let i = M[k].length - 1; i >= 0; i--) { const [sx, sy] = mS(...M[k][i]); if (Math.hypot(sx - X, sy - Y) < 26) return {k, i}; }
     // Referenz-Ecke setzen: antippen oder gedrückt halten und ziehen (Lupe)
     const p = [(X - MV.ox) / MV.s, (Y - MV.oy) / MV.s]; if (M.ref.length < 4 && p[0] >= 0 && p[1] >= 0 && p[0] <= M.iw && p[1] <= M.ih) return {k: 'new'}; return null; },
-  drag(o, X, Y) { const p = [clamp((X - MV.ox) / MV.s, 0, M.iw), clamp((Y - MV.oy) / MV.s, 0, M.ih)]; if (o.k === 'new') { M.ref.push(p); o.k = 'ref'; o.i = M.ref.length - 1; o.isNew = true; } M[o.k][o.i] = p; M.drag = p; if (o.k === 'ref') { M.auto = false; computeH(); } drawM(); },
+  drag(o, X, Y) { const fx = (X - MV.ox) / MV.s, fy = (Y - MV.oy) / MV.s; if (o.k !== 'new' && !o.off) { const cur = M[o.k][o.i]; o.off = [cur[0] - fx, cur[1] - fy]; } const off = o.off || [0, 0], p = [clamp(fx + off[0], 0, M.iw), clamp(fy + off[1], 0, M.ih)]; if (o.k === 'new') { M.ref.push(p); o.k = 'ref'; o.i = M.ref.length - 1; o.isNew = true; } M[o.k][o.i] = p; M.drag = p; if (o.k === 'ref') { M.auto = false; computeH(); } drawM(); },
   end(o) { M.drag = null; if (o && o.k === 'ref') { snapRef(o.i); computeH(); if (o.isNew && M.ref.length === 4 && !M.H) { M.ref.pop(); toast('Ecken liegen ungünstig – bitte genauer setzen'); } else if (M.ref.length === 4) refineRef(); } drawM(); measUI(); },
   tap(X, Y) {
     if (!M.img) return; const p = [(X - MV.ox) / MV.s, (Y - MV.oy) / MV.s]; if (p[0] < 0 || p[1] < 0 || p[0] > M.iw || p[1] > M.ih) return;
@@ -2747,6 +2760,10 @@ function measLoad(f) {
 $('#refSel').onchange = () => { computeH(); drawM(); measUI(); };
 $('#refW').oninput = $('#refH').oninput = () => { computeH(); drawM(); measUI(); };
 $('#flip').onclick = () => { M.flip = !M.flip; computeH(); drawM(); measUI(); };
+$('#mFit').onclick = () => fitM();
+$('#mReset2').onclick = () => { M.ref = []; M.pts = []; M.H = M.Hi = null; M.auto = false; fitM(); measUI(); toast('Zurückgesetzt – Blattecken neu antippen oder „Blatt automatisch erkennen“'); };
+// Safari: Seiten-Zoom mit zwei Fingern auf Foto/Plan/Kamera verhindern (dort zoomt das Bild selbst)
+for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev, e => { if (e.target.closest && e.target.closest('.stage, .cam')) e.preventDefault(); }, {passive: false});
 $('#refReset').onclick = () => { M.ref = []; M.H = M.Hi = null; M.auto = false; drawM(); measUI(); };
 $('#refAuto').onclick = () => { M.pts = []; refAuto(false); drawM(); measUI(); };
 $('#mUndo').onclick = () => { if (M.pts.length) M.pts.pop(); else M.ref.pop(); computeH(); drawM(); measUI(); };
