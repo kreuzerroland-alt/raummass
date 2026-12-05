@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="raummass-version" content="2026-12-02.2124" data-notes="Handy-Layout: Reiter scrollen, größere Knöpfe, Scanner und Prüfliste passen auf den Schirm">
+<meta name="raummass-version" content="2026-12-05.1500" data-notes="KI ohne Claude: kostenlose API (Gemini, OpenRouter, Groq) unter App › KI ohne Claude">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Raummaß – Grundriss &amp; Maschinenplan</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -586,6 +586,15 @@ label.chkl{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--in
     <ol id="apSteps" style="margin:0;padding-left:1.3em;display:grid;gap:10px;font-size:16px"></ol>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><code id="apLink" style="background:var(--card);padding:8px 10px;border-radius:8px;font-size:14px;overflow-wrap:anywhere;flex:1 1 220px">https://claude.ai/artifact/F3fEEGBepa8HLi6QpTuWiu</code><button type="button" class="b sm pri" id="apCopy">Link kopieren</button></div>
     <p class="note" style="margin:0">Du bist dabei in deinem Claude-Konto angemeldet – deine Pläne werden über das Konto zwischen iPhone und PC abgeglichen.</p>
+    <details id="llmBox" style="border:1px solid var(--line);border-radius:10px;padding:8px 12px"><summary style="cursor:pointer;font-weight:600">KI ohne Claude – kostenlose API</summary>
+      <p class="mut" style="margin:8px 0;font-size:14px">Schaltet Maschinenfoto-Erkennung, Texterkennung, Wandfotos, Abfallkonzept-Vorschläge und Brandschutz-Prüfung auch in der Safari-/Home-Bildschirm-Version frei. Kostenlosen Schlüssel holen: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> (Gemini, empfohlen), <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">OpenRouter</a> oder <a href="https://console.groq.com/keys" target="_blank" rel="noopener">Groq</a>.</p>
+      <label>Anbieter<select id="llmP"><option value="gemini">Google Gemini (kostenlos, mit Bildern)</option><option value="openrouter">OpenRouter (kostenlose Modelle)</option><option value="groq">Groq (kostenlos)</option></select></label>
+      <label>API-Schlüssel<input id="llmK" type="password" autocomplete="off" spellcheck="false" placeholder="Schlüssel einfügen"></label>
+      <label>Modell<input id="llmM" spellcheck="false"></label>
+      <div class="acts" style="margin:8px 0 0"><button type="button" class="b sm pri" id="llmSave">Speichern</button><button type="button" class="b sm" id="llmTest">Testen</button><button type="button" class="b sm" id="llmDel">Entfernen</button></div>
+      <p class="mut" id="llmSt" style="margin:8px 0 0;font-size:14px"></p>
+      <p class="note" style="margin:6px 0 0">Der Schlüssel bleibt nur auf diesem Gerät. Fotos und Texte gehen zur Auswertung an den gewählten Anbieter; bei Gratis-Kontingenten kann der Anbieter sie zur Verbesserung seiner Modelle nutzen – keine vertraulichen Unterlagen senden. In Claude wird immer Claude verwendet.</p>
+    </details>
     <p class="mut" id="apVer" style="margin:0;font-size:14px"></p>
     <div class="acts" style="margin:0"><button type="button" class="b" id="updChk">Nach Update suchen</button><button type="button" class="b" id="apClose">Schließen</button></div>
   </form>
@@ -1045,7 +1054,7 @@ function renderAwkSide() {
   if ($('#awAi')) $('#awAi').onclick = awkAI;
 }
 async function awkAI() {
-  if (!SMP) return; const st = $('#awAiSt'), A = S.awk; $('#awAi').disabled = true; st.textContent = 'Claude arbeitet … (bis zu einer Minute)';
+  if (!SMP) return; const st = $('#awAiSt'), A = S.awk; $('#awAi').disabled = true; st.textContent = AIN + ' arbeitet … (bis zu einer Minute)';
   const prompt = `Du unterstützt beim Erstellen eines Abfallwirtschaftskonzepts (Österreich, § 10 AWG 2002, § 353 GewO) für eine Betriebsanlage.
 Betrieb: ${S.meta.firma || '-'}; Projekt: ${S.meta.projekt || '-'}; Arbeitnehmer: ${A.ma || '-'}.
 Maschinen: ${S.machines.map(m => `${m.no} ${m.name} (${m.maker || ''} ${m.model || ''}, ${m.kw || 0} kW)`).join('; ') || 'keine'}.
@@ -1059,7 +1068,7 @@ Antworte nur mit JSON: {"branche":"","verfahren":"","einsatz":"","verantw":"","t
     for (const k of ['branche', 'verfahren', 'einsatz', 'verantw', 'trennung', 'schulung', 'aufz', 'zukunft']) if (!String(A[k] || '').trim() && d && typeof d[k] === 'string') A[k] = d[k].slice(0, 2000);
     const names = new Set(A.items.map(i => String(i.name).toLowerCase()));
     for (const w of (d && Array.isArray(d.abfaelle) ? d.abfaelle : []).slice(0, 20)) { const nm = String(w.name || '').slice(0, 120); if (!nm || names.has(nm.toLowerCase())) continue; names.add(nm.toLowerCase()); A.items.push({id: S.seq++, name: nm, snr: String(w.snr || '').replace(/[^\d]/g, '').slice(0, 5), g: !!w.g, menge: '', einh: String(w.einh || 't/a').slice(0, 10), herkunft: String(w.herkunft || '').slice(0, 120), lager: String(w.lager || '').slice(0, 120), entsorger: '', vermeid: String(w.vermeid || '').slice(0, 160), chk: 1}); n++; }
-    store(); runChecks(); renderAwk(); toast('Claude hat Texte' + (n ? ' und ' + n + ' Abfallarten' : '') + ' vorgeschlagen – bitte prüfen');
+    store(); runChecks(); renderAwk(); toast(AIN + ' hat Texte' + (n ? ' und ' + n + ' Abfallarten' : '') + ' vorgeschlagen – bitte prüfen');
   } catch (e) { st.textContent = e && e.code === 'rate_limited' ? 'Gerade zu viele Anfragen – später erneut.' : e && (e.code === 'not_granted' || e.code === 'sampling_disabled') ? 'Claude ist in dieser Ansicht nicht verfügbar.' : 'Vorschlag fehlgeschlagen – bitte erneut versuchen.'; $('#awAi').disabled = false; }
 }
 function exportAwkCsv() { const A = S.awk; if (!A.items.length) { toast('Noch keine Abfälle erfasst'); return; } const q = v => { const t = String(v ?? ''); return /[;"\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }; const H = ['Abfallart', 'Schluesselnummer', 'gefaehrlich', 'Menge pro Jahr', 'Einheit', 'Anfallstelle', 'Sammlung/Lagerung', 'Sammler/Behandler', 'Vermeidung/Verwertung']; const t = '\ufeff' + H.join(';') + '\r\n' + A.items.map(i => [i.name, i.snr, i.g ? 'g' : '', i.menge, i.einh, i.herkunft, i.lager, i.entsorger, i.vermeid].map(q).join(';')).join('\r\n') + '\r\n'; saveFile(fileBase() + '_Abfallliste.csv', new Blob([t], {type: 'text/csv'})).then(ok => { if (!ok) toast('Download ist in dieser Ansicht nicht verfügbar'); }); }
@@ -1845,7 +1854,7 @@ function shrink(file, max) { return new Promise((ok, no) => { const u = URL.crea
 function fromAI(f) { const n = (v, d) => { const x = num(v, NaN); return isFinite(x) ? x : d; }; return {no: nextNo(), name: String(f.bezeichnung || 'Maschine').slice(0, 60), maker: String(f.hersteller || '').slice(0, 40), model: String(f.modell || '').slice(0, 40), year: f.baujahr ? n(f.baujahr, '') : '', kw: n(f.leistung_kw, 0), db: n(f.laerm_dba, 75), w: n(f.breite_m, 2), d: n(f.tiefe_m, 1.5), h: n(f.hoehe_m, 1.8), zone: n(f.gefahrenbereich_m, 0.8)}; }
 $('#aiGo').onclick = async () => {
   if (!SMP || !aiBlob) return;
-  aiCtl = new AbortController(); $('#aiGo').disabled = true; $('#aiStop').hidden = false; aiState('Claude sieht sich das Foto an … (das kann bis zu einer Minute dauern)');
+  aiCtl = new AbortController(); $('#aiGo').disabled = true; $('#aiStop').hidden = false; aiState(AIN + ' sieht sich das Foto an … (das kann bis zu einer Minute dauern)');
   const hint = $('#aiHint').value.trim().slice(0, 300);
   const prompt = `Du unterstützt beim Erstellen eines Maschinenaufstellungsplans für eine Betriebsanlagengenehmigung in Österreich. Das Foto zeigt eine oder mehrere Maschinen in einer Fertigungsstätte.
 Erkenne jede klar sichtbare Maschine: Maschinenart (deutsche Fachbezeichnung), Hersteller und Modell nur, wenn auf Logo oder Typenschild lesbar (sonst leer). Schätze die Grundfläche (Breite = längere Seite, Tiefe) und Höhe in Metern, die typische elektrische Anschlussleistung in kW und den typischen Schalldruckpegel in 1 m Abstand in dB(A) für diese Maschinenart, sowie einen sinnvollen Gefahrenbereich (Abstand rund um die Maschine in m, typisch 0,5–1,5).
@@ -3328,7 +3337,7 @@ async function rsShot(f, imgUrl) {
   let blob; try { blob = await shrink(f, 1600); } catch (er) { blob = f; }
   let img = imgUrl || ''; if (!img) try { const t = await shrink(f, 120); img = URL.createObjectURL(t); } catch (er) { /* Vorschau optional */ }
   const H = clamp(num($('#rsH').value, 3), 1.8, 30), i = RS.walls.length;
-  RS.ctl = new AbortController(); $('#rsMsg').textContent = `Claude misst Wand ${i + 1} aus dem Foto … (ca. 10–40 s)`; $('#rsMsg').dataset.keep = 1; rsRender();
+  RS.ctl = new AbortController(); $('#rsMsg').textContent = `${AIN} misst Wand ${i + 1} aus dem Foto … (ca. 10–40 s)`; $('#rsMsg').dataset.keep = 1; rsRender();
   const prompt = `Du hilfst, den Grundriss eines Innenraums aus Fotos zu erstellen. Der Nutzer fotografiert die Wände nacheinander im Uhrzeigersinn, jede Wand möglichst von Ecke zu Ecke. Dieses Foto zeigt Wand ${i + 1}.
 Bekannt: lichte Raumhöhe ${nf(H)} m (Boden bis Decke).
 Schätze die Länge dieser Wand von der linken bis zur rechten Raumecke in Metern. Nutze dafür die Raumhöhe und typische Maße als Bezug: Innentüren ca. 2,0–2,1 m hoch und 0,8–1,0 m breit (Industrietore größer), Steckdosen ca. 0,3 m über dem Boden, Lichtschalter ca. 1,05 m, Fliesen, Fenster, Heizkörper, Regale, Paletten (1,2 × 0,8 m). Berücksichtige die Perspektive.
@@ -3654,8 +3663,75 @@ window.addEventListener('hashchange', () => show(location.hash.slice(1)));
 const roP = new ResizeObserver(() => drawP()); roP.observe($('#pStage'));
 const roM = new ResizeObserver(() => { if (M.img) fitM(); }); roM.observe($('#mStage'));
 if (document.fonts) document.fonts.ready.then(() => { drawP(); drawM(); });
+/* ---------- KI ohne Claude: kostenlose API (Gemini / OpenRouter / Groq) ---------- */
+const LLMP = {
+  gemini: {n: 'Gemini', m: 'gemini-2.5-flash', img: 16},
+  openrouter: {n: 'OpenRouter', m: 'google/gemma-3-27b-it:free', img: 5, url: 'https://openrouter.ai/api/v1/chat/completions'},
+  groq: {n: 'Groq', m: 'meta-llama/llama-4-scout-17b-16e-instruct', img: 5, url: 'https://api.groq.com/openai/v1/chat/completions'}
+};
+let AIN = 'Claude';
+const llmCfg = () => { try { const c = JSON.parse(localStorage.getItem('raummass-llm')); if (c && LLMP[c.p] && c.k) return c; } catch (e) {} return null; };
+const llmB64 = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = no; r.readAsDataURL(b); });
+async function llmImgs(imgs) {
+  const out = [];
+  for (const b of imgs || []) { let x = b; try { if (b instanceof Blob && b.size > 900000) x = await shrink(b, 1800); } catch (e) {} const d = typeof x === 'string' ? x : await llmB64(x); const m = d.match(/^data:([^;]+);base64,(.*)$/); if (m) out.push({mime: m[1], data: m[2], url: d}); }
+  return out;
+}
+const llmErr = (code, msg) => Object.assign(new Error(msg || code), {code});
+function llmMake(c) {
+  if (!c) return null; const P = LLMP[c.p], model = (c.m || '').trim() || P.m;
+  async function call(prompt, o = {}, json = false) {
+    const imgs = await llmImgs(o.images); let r;
+    try {
+      if (c.p === 'gemini') {
+        r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {method: 'POST', signal: o.signal, headers: {'Content-Type': 'application/json', 'x-goog-api-key': c.k},
+          body: JSON.stringify({contents: [{role: 'user', parts: [...imgs.map(i => ({inline_data: {mime_type: i.mime, data: i.data}})), {text: prompt}]}], generationConfig: Object.assign({temperature: 0.2}, json ? {responseMimeType: 'application/json'} : {})})});
+      } else {
+        const content = imgs.length ? [{type: 'text', text: prompt}, ...imgs.map(i => ({type: 'image_url', image_url: {url: i.url}}))] : prompt;
+        r = await fetch(P.url, {method: 'POST', signal: o.signal, headers: Object.assign({'Content-Type': 'application/json', Authorization: 'Bearer ' + c.k}, c.p === 'openrouter' ? {'X-Title': 'Raummass'} : {}),
+          body: JSON.stringify({model, temperature: 0.2, messages: [{role: 'user', content}]})});
+      }
+    } catch (e) { if (e && e.name === 'AbortError') throw llmErr('cancelled'); throw llmErr('network', 'Keine Verbindung zum KI-Anbieter'); }
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { const m = (d.error && (d.error.message || d.error)) || r.statusText; throw llmErr(r.status === 429 ? 'rate_limited' : r.status === 401 || r.status === 403 ? 'bad_key' : r.status === 400 && imgs.length && /image/i.test(m) ? 'image_rejected' : 'failed', String(m).slice(0, 300)); }
+    const text = c.p === 'gemini' ? ((d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts) || []).map(x => x.text || '').join('') : (d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content) || '';
+    if (!text) throw llmErr('failed', 'Leere Antwort');
+    return text;
+  }
+  const fn = async (prompt, o = {}) => { const text = await call(prompt, o); if (o.onText) try { o.onText({text}); } catch (e) {} return {text}; };
+  fn.json = async (prompt, o = {}) => {
+    const t = (await call(prompt, o, true)).replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, '');
+    try { return JSON.parse(t); } catch (e) {}
+    const a = t.indexOf('{'), b = t.lastIndexOf('}'); try { if (a >= 0 && b > a) return JSON.parse(t.slice(a, b + 1)); } catch (e) {}
+    throw llmErr('invalid_json');
+  };
+  fn.limits = async () => ({images: {maxCount: P.img}});
+  fn.llm = P.n;
+  return fn;
+}
+function llmUI() {
+  const c = llmCfg() || {p: 'gemini', k: '', m: ''};
+  $('#llmP').value = c.p; $('#llmK').value = c.k; $('#llmM').value = c.m || LLMP[c.p].m; $('#llmBox').open = STANDALONE && !llmCfg();
+  $('#llmSt').textContent = !STANDALONE ? 'Raummaß läuft in Claude – die KI-Funktionen nutzen Claude.' : llmCfg() ? `Aktiv: ${LLMP[c.p].n} (${c.m || LLMP[c.p].m}).` : 'Noch kein Schlüssel – KI-Funktionen sind aus.';
+}
+$('#llmP').onchange = () => { $('#llmM').value = LLMP[$('#llmP').value].m; };
+const llmForm = () => ({p: $('#llmP').value, k: $('#llmK').value.trim(), m: $('#llmM').value.trim()});
+$('#llmTest').onclick = async () => {
+  const c = llmForm(); if (!c.k) { $('#llmSt').textContent = 'Bitte zuerst den Schlüssel einfügen.'; return; }
+  $('#llmSt').textContent = 'Teste …';
+  try { const d = await llmMake(c).json('Antworte nur mit JSON: {"ok":true,"gruss":"ein kurzer deutscher Gruß"}'); $('#llmSt').textContent = d && d.ok ? 'Funktioniert: ' + String(d.gruss || 'OK').slice(0, 80) : 'Antwort erhalten, aber unerwartet – Modell prüfen.'; }
+  catch (e) { $('#llmSt').textContent = (e.code === 'bad_key' ? 'Schlüssel ungültig: ' : e.code === 'rate_limited' ? 'Gratis-Kontingent gerade erschöpft: ' : 'Fehler: ') + (e.message || e.code); }
+};
+$('#llmSave').onclick = () => {
+  const c = llmForm(); if (!c.k) { $('#llmSt').textContent = 'Bitte zuerst den Schlüssel einfügen.'; return; }
+  try { localStorage.setItem('raummass-llm', JSON.stringify(c)); } catch (e) {}
+  toast('KI-Schlüssel gespeichert – App wird neu geladen'); setTimeout(() => location.reload(), 600);
+};
+$('#llmDel').onclick = () => { try { localStorage.removeItem('raummass-llm'); } catch (e) {} toast('KI-Schlüssel entfernt'); setTimeout(() => location.reload(), 600); };
+llmUI();
 (async () => {
   try { if (window.claude && claude.use) { DL = await claude.use('downloads'); SMP = await claude.use('sample'); if (SMP) { const l = await SMP.limits().catch(() => null); SMPimg = !!(l && l.images); } } } catch (e) {}
+  if (!SMP) { const l2 = llmMake(llmCfg()); if (l2) { SMP = l2; SMPimg = true; AIN = l2.llm; } }
   rsRender();
   try { const dk = await claude.use('desktop'); if (dk && dk.install) { const st = await dk.install.state(); const b = $('#xInstall'); if (st === 'available') { b.hidden = false; $('#xfApp').hidden = false; b.onclick = async () => { try { await dk.install.request(); } catch (e) {} }; } else if (st === 'installed' && dk.install.open) { b.hidden = false; b.textContent = 'PC-App öffnen'; $('#xfApp').hidden = false; b.onclick = () => dk.install.open(); } } } catch (e) {}
   $('#xPng').hidden = !DL && !STANDALONE; $('#v3png').hidden = !DL && !STANDALONE; aiState();
