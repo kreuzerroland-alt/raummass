@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="raummass-version" content="2026-12-05.1500" data-notes="KI ohne Claude: kostenlose API (Gemini, OpenRouter, Groq) unter App › KI ohne Claude">
+<meta name="raummass-version" content="2026-12-05.1530" data-notes="KI ohne Claude: kostenlose API (Gemini, OpenRouter, Groq) unter App › KI ohne Claude">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Raummaß – Grundriss &amp; Maschinenplan</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -3665,7 +3665,7 @@ const roM = new ResizeObserver(() => { if (M.img) fitM(); }); roM.observe($('#mS
 if (document.fonts) document.fonts.ready.then(() => { drawP(); drawM(); });
 /* ---------- KI ohne Claude: kostenlose API (Gemini / OpenRouter / Groq) ---------- */
 const LLMP = {
-  gemini: {n: 'Gemini', m: 'gemini-2.5-flash', img: 16},
+  gemini: {n: 'Gemini', m: 'gemini-3.5-flash', img: 16},
   openrouter: {n: 'OpenRouter', m: 'google/gemma-3-27b-it:free', img: 5, url: 'https://openrouter.ai/api/v1/chat/completions'},
   groq: {n: 'Groq', m: 'meta-llama/llama-4-scout-17b-16e-instruct', img: 5, url: 'https://api.groq.com/openai/v1/chat/completions'}
 };
@@ -3694,7 +3694,7 @@ function llmMake(c) {
     } catch (e) { if (e && e.name === 'AbortError') throw llmErr('cancelled'); throw llmErr('network', 'Keine Verbindung zum KI-Anbieter'); }
     const d = await r.json().catch(() => ({}));
     if (!r.ok) { const m = (d.error && (d.error.message || d.error)) || r.statusText; throw llmErr(r.status === 429 ? 'rate_limited' : r.status === 401 || r.status === 403 ? 'bad_key' : r.status === 400 && imgs.length && /image/i.test(m) ? 'image_rejected' : 'failed', String(m).slice(0, 300)); }
-    const text = c.p === 'gemini' ? ((d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts) || []).map(x => x.text || '').join('') : (d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content) || '';
+    const text = c.p === 'gemini' ? ((d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts) || []).filter(x => !x.thought).map(x => x.text || '').join('') : (d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content) || '';
     if (!text) throw llmErr('failed', 'Leere Antwort');
     return text;
   }
